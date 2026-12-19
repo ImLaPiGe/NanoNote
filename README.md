@@ -2,7 +2,18 @@
 
 **一个能挂工具、也能被 Agent 直接操控的桌面便签面板。** 不是又一个云笔记，而是留在桌面角落的一张“便签纸 + 随身工具台”：多栏便签、全屏编辑、勾选待办只是基本功；酷狗控制、串口监视、Python 运行器、Keil 助手这些常用小工具都能作为一个页签挂在同一个窗口里，还能通过本地 HTTP 接口被脚本或 AI Agent 按元素操作。
 
-![](docs/screenshots/main.png)
+## 界面
+
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/main.png"><img src="docs/screenshots/main.png" width="300" alt="便签主界面"></a><br>便签主界面</td>
+    <td align="center"><a href="docs/screenshots/editor.png"><img src="docs/screenshots/editor.png" width="300" alt="全屏编辑"></a><br>全屏编辑</td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/kugou.png"><img src="docs/screenshots/kugou.png" width="300" alt="酷狗工具页签"></a><br>酷狗工具页签</td>
+    <td align="center"><a href="docs/screenshots/tools.png"><img src="docs/screenshots/tools.png" width="300" alt="工具设置页"></a><br>工具设置页</td>
+  </tr>
+</table>
 
 ## 它能做什么
 
@@ -12,15 +23,7 @@
 - **全局唤醒键**：不在最前时一键呼出到最顶，再按一次收进托盘
 - **可挂载工具页签**：`tools/` 下每个目录（`config.json + index.html`）或单文件 HTML 就是一个工具，改完自动热载
 
-### 全屏编辑
-
-![](docs/screenshots/editor.png)
-
-### 工具页签
-
-![](docs/screenshots/kugou.png)
-
-![](docs/screenshots/tools.png)
+### 已带工具
 
 已带工具（`tools/`）：
 
