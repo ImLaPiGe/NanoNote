@@ -1,0 +1,327 @@
+/* 与宿主一致的浅色纸质配色 */
+:root{
+  --bg:#fbfaf7;
+  --panel:#ffffff;
+  --ink:#242220;
+  --ink2:#3a3630;
+  --muted:#8b857d;
+  --line:#e6e1d8;
+  --line2:#f1ede6;
+  --fill:#faf8f4;
+  --accent:#3f7a56;
+  --accent-h:#376b4b;
+  --accent-soft:#e9f2ec;
+  --danger:#a63a2e;
+  --warn:#b07a2a;
+  --radius:9px;
+  --shadow:0 1px 2px rgba(60,50,40,.045);
+}
+*{ box-sizing:border-box; }
+html,body{ height:100%; margin:0; }
+body{
+  background:var(--bg); color:var(--ink);
+  font:13px/1.55 "Microsoft YaHei", system-ui, sans-serif;
+  display:flex; flex-direction:column; overflow:hidden; position:relative;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* ---------- 韵动灯光：背景光层 ---------- */
+/* 三层柔光在播放时缓慢漂移呼吸；暂停时降为静态弱光，不干扰阅读 */
+.glow{
+  position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden;
+  opacity:.62; transition:opacity .8s ease;
+}
+.glow i{
+  position:absolute; display:block; border-radius:50%;
+}
+.glow .g1{
+  width:64%; padding-bottom:64%; left:-20%; top:-26%;
+  background:radial-gradient(closest-side, rgba(63,122,86,.62), rgba(63,122,86,.34) 42%, rgba(63,122,86,0) 78%);
+  opacity:.9;
+}
+.glow .g2{
+  width:70%; padding-bottom:70%; right:-24%; top:-2%;
+  background:radial-gradient(closest-side, rgba(102,168,124,.55), rgba(102,168,124,.3) 44%, rgba(102,168,124,0) 80%);
+  opacity:.85;
+}
+.glow .g3{
+  width:62%; padding-bottom:62%; left:18%; bottom:-30%;
+  background:radial-gradient(closest-side, rgba(176,122,42,.36), rgba(176,122,42,.2) 44%, rgba(176,122,42,0) 80%);
+  opacity:.75;
+}
+body.playing .glow{ opacity:1; }
+body.playing .glow .g1{ animation:drift1 11s ease-in-out infinite; }
+body.playing .glow .g2{ animation:drift2 14s ease-in-out infinite; }
+body.playing .glow .g3{ animation:drift3 17s ease-in-out infinite; }
+@keyframes drift1{
+  0%,100%{ transform:translate3d(0,0,0) scale(1); opacity:.55; }
+  50%    { transform:translate3d(10%,12%,0) scale(1.18); opacity:.95; }
+}
+@keyframes drift2{
+  0%,100%{ transform:translate3d(0,0,0) scale(1.1); opacity:.5; }
+  50%    { transform:translate3d(-14%,8%,0) scale(.92); opacity:.9; }
+}
+@keyframes drift3{
+  0%,100%{ transform:translate3d(0,0,0) scale(.95); opacity:.4; }
+  50%    { transform:translate3d(-8%,-14%,0) scale(1.16); opacity:.8; }
+}
+
+/* 顶栏与内容压在光层之上 */
+.bar,.body{ position:relative; z-index:1; }
+
+/* ---------- 顶栏 ---------- */
+.bar{
+  display:flex; align-items:center; gap:6px; flex:none;
+  padding:6px 10px; background:rgba(255,255,255,.96);
+  border-bottom:1px solid var(--line);
+}
+.grow{ flex:1; }
+
+button{
+  font:inherit; height:28px; padding:0 11px; cursor:pointer;
+  color:var(--ink2); background:#f7f5f1;
+  border:1px solid var(--line); border-radius:7px;
+  transition:background .14s ease, border-color .14s ease, color .14s ease;
+}
+button:hover{ background:#efece6; border-color:#dcd6cb; }
+button:active{ transform:translateY(1px); }
+button:disabled{ opacity:.5; cursor:default; transform:none; }
+button.ghost{ background:transparent; border-color:transparent; color:var(--muted); }
+button.ghost:hover{ background:#f2efe9; border-color:var(--line); color:var(--ink2); }
+button.primary{
+  background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;
+  box-shadow:0 1px 2px rgba(63,122,86,.25);
+}
+button.primary:hover{ background:var(--accent-h); border-color:var(--accent-h); }
+
+/* 徽标 */
+.badge{
+  display:inline-flex; align-items:center; gap:5px;
+  font-size:12px; line-height:1; padding:5px 10px; border-radius:999px;
+  background:#f2efe9; color:var(--muted); border:1px solid var(--line);
+  white-space:nowrap; font-weight:600;
+}
+.badge::before{
+  content:''; width:5px; height:5px; border-radius:50%;
+  background:currentColor; opacity:.55;
+}
+.badge.on{ background:var(--accent-soft); color:var(--accent); border-color:#bcd9c6; }
+.badge.on::before{ opacity:1; box-shadow:0 0 0 2px rgba(63,122,86,.15); }
+.badge.wait{ background:#fbf1de; color:var(--warn); border-color:#e8d3ac; }
+.lat{
+  font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums;
+  padding-left:2px; min-width:52px;
+}
+
+/* ---------- 内容区 ---------- */
+.body{
+  flex:1; min-height:0; overflow:auto; padding:10px;
+  display:flex; flex-direction:column; gap:9px;
+}
+.card{
+  background:rgba(255,255,255,.8); border:1px solid var(--line);
+  border-radius:var(--radius); padding:12px 13px; box-shadow:var(--shadow);
+  transition:box-shadow .5s ease, border-color .5s ease;
+}
+/* 播放时卡片浮现一圈极淡绿光，随光层一起呼吸 */
+body.playing .card{ border-color:#dde8e0; box-shadow:0 2px 14px rgba(63,122,86,.09); }
+body.playing .now-card{ box-shadow:0 3px 18px rgba(63,122,86,.16), inset 0 0 26px rgba(63,122,86,.07); }
+
+/* 播放卡顶部一条扫动的光带：韵动灯光的"主灯" */
+.now-card{ position:relative; overflow:hidden; }
+.now-card::after{
+  content:''; position:absolute; left:0; top:0; height:3px; width:44%;
+  background:linear-gradient(90deg,
+    rgba(63,122,86,0) 0%,
+    rgba(63,122,86,.95) 32%,
+    rgba(123,184,148,.85) 50%,
+    rgba(63,122,86,.95) 68%,
+    rgba(63,122,86,0) 100%);
+  transform:translate3d(-110%,0,0);
+  opacity:0; transition:opacity .6s ease;
+}
+body.playing .now-card::after{ opacity:1; animation:sweep 3.4s linear infinite; }
+@keyframes sweep{
+  0%  { transform:translate3d(-110%,0,0); }
+  100%{ transform:translate3d(260%,0,0); }
+}
+
+/* 播放标识点随节拍呼吸 */
+body.playing .badge.on::before{ animation:pulse 1.7s ease-in-out infinite; }
+@keyframes pulse{
+  0%,100%{ box-shadow:0 0 0 2px rgba(63,122,86,.16); }
+  50%    { box-shadow:0 0 0 5px rgba(63,122,86,.08); }
+}
+
+/* 当前播放 */
+.now{ display:flex; align-items:center; gap:10px; }
+.meta{ flex:1; min-width:0; }
+.song{
+  font-size:18.5px; font-weight:600; line-height:1.28; letter-spacing:.01em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.sub{
+  color:var(--muted); font-size:12px; margin-top:2px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.now > .badge{ margin-top:0; }
+
+/* 频谱挂件：播放时竖条起伏，暂停时定住变淡 */
+.viz{
+  display:flex; align-items:center; justify-content:center; gap:2.5px;
+  width:34px; height:34px; flex:none; border-radius:8px;
+  background:linear-gradient(180deg, rgba(233,242,236,.9), rgba(233,242,236,.45));
+  border:1px solid #dfece3;
+}
+.viz i{
+  width:3px; height:16px; border-radius:2px; transform-origin:50% 50%;
+  background:linear-gradient(180deg,#7bb894,#3f7a56);
+  transform:scaleY(.3); opacity:.45;
+  transition:opacity .4s ease;
+}
+body.playing .viz i{ opacity:1; animation:beat 1s ease-in-out infinite; }
+body.playing .viz i:nth-child(1){ animation-duration:.92s; animation-delay:-.15s; }
+body.playing .viz i:nth-child(2){ animation-duration:.74s; animation-delay:-.42s; }
+body.playing .viz i:nth-child(3){ animation-duration:1.06s; animation-delay:-.08s; }
+body.playing .viz i:nth-child(4){ animation-duration:.82s; animation-delay:-.55s; }
+body.playing .viz i:nth-child(5){ animation-duration:.96s; animation-delay:-.3s; }
+@keyframes beat{
+  0%,100%{ transform:scaleY(.26); }
+  45%    { transform:scaleY(1); }
+  70%    { transform:scaleY(.62); }
+}
+
+/* 进度：时间贴两端，条占中间 */
+.pbar{ display:flex; align-items:center; gap:9px; margin:10px 0 0; }
+.pbar .t{
+  color:var(--muted); font-size:11.5px; font-variant-numeric:tabular-nums;
+  flex:none; min-width:36px;
+}
+.pbar .t:last-child{ text-align:right; }
+.track{
+  flex:1; height:6px; background:#f1eee8; border-radius:99px;
+  overflow:hidden; box-shadow:inset 0 1px 1px rgba(60,50,40,.04);
+  transition:box-shadow .5s ease;
+}
+body.playing .track{ box-shadow:inset 0 1px 1px rgba(60,50,40,.05), 0 0 0 3px rgba(63,122,86,.07); }
+.track > i{
+  position:relative; display:block; height:100%; width:0%; border-radius:99px;
+  background:linear-gradient(90deg,#3f7a56,#63a87c);
+  overflow:hidden;
+  transition:width .3s linear;
+}
+/* 进度条上的流光：一条高光走 transform，不重绘渐变 */
+.track > i::after{
+  content:''; position:absolute; top:0; bottom:0; left:0; width:45%;
+  background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.6), rgba(255,255,255,0));
+  transform:translate3d(-130%,0,0); opacity:0;
+}
+body.playing .track > i::after{ opacity:1; animation:flow 2.6s linear infinite; }
+@keyframes flow{
+  0%  { transform:translate3d(-130%,0,0); }
+  100%{ transform:translate3d(240%,0,0); }
+}
+
+/* 控制键 */
+.keys{ display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:11px; }
+.keys .ctl{ min-width:78px; height:30px; }
+.keys .ctl.primary{ min-width:104px; }
+.keys .ghost{ height:30px; }
+
+/* ---------- 歌词 ---------- */
+/* 吃掉内容区剩余高度，避免底部留白，同时不撑出滚动条 */
+.lyric{
+  flex:1 1 auto; min-height:92px; padding:12px 14px;
+  /* 空间富余时把五行歌词均匀铺开，避免中间挤、上下空 */
+  display:flex; flex-direction:column; justify-content:space-evenly; gap:2px; text-align:center;
+}
+.lprev,.lnext{
+  color:#b3aca2; font-size:12px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  transition:color .4s ease;
+}
+/* 再远一行的歌词：更淡更小，把歌词区填满，避免大片空白 */
+.lprev.l2,.lnext.l2{ font-size:11px; opacity:.55; }
+.lprev.l2:empty,.lnext.l2:empty{ display:none; }
+.lcur{
+  font-size:16.5px; font-weight:600; color:var(--ink); line-height:1.45;
+  word-break:break-word; transition:color .3s ease, text-shadow .5s ease;
+}
+/* 当前句轻微发光，播放时更明显 */
+body.playing .lcur{ text-shadow:0 0 14px rgba(63,122,86,.20); }
+.lcur.swap{ animation:lyricIn .34s ease both; }
+@keyframes lyricIn{
+  from{ opacity:.15; transform:translateY(4px); }
+  to  { opacity:1; transform:translateY(0); }
+}
+.lcur.none{ color:var(--muted); font-weight:400; font-size:13px; transition:none; }
+
+/* ---------- 详情 ---------- */
+.grid{
+  /* 固定 3 列：auto-fit 在 780 宽下会排成 4 列，6 格变成 4+2 不对称 */
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;
+}
+.grid > div{
+  background:rgba(250,248,244,.85); border:1px solid var(--line2);
+  border-radius:7px; padding:7px 10px;
+}
+.grid b{
+  display:block; color:var(--muted); font-weight:400; font-size:11.5px;
+  letter-spacing:.02em; margin-bottom:1px;
+}
+.grid span{
+  font-size:12.5px; font-weight:600; color:var(--ink2);
+  font-variant-numeric:tabular-nums;
+}
+
+/* 错误条：没内容就整条消失，不留空 */
+.err{
+  display:none; color:var(--danger); font-size:12.5px;
+  background:#fbf0ee; border:1px solid #eed6d1; border-radius:7px;
+  padding:6px 10px;
+}
+.err:not(:empty){ display:block; }
+
+/* ---------- 内核日志（默认收起） ---------- */
+.logs{ padding:8px 13px; }
+details#logbox{ display:block; }
+.logbar{
+  display:flex; align-items:center; gap:8px; cursor:pointer;
+  font-size:12px; color:var(--muted); list-style:none; user-select:none;
+  height:22px;
+}
+.logbar::-webkit-details-marker{ display:none; }
+.logbar .caret{
+  width:0; height:0; flex:none;
+  border-left:4px solid #b6afa4;
+  border-top:3.5px solid transparent; border-bottom:3.5px solid transparent;
+  transition:transform .16s ease; transform-origin:1.5px 50%;
+}
+details[open] .logbar .caret{ transform:rotate(90deg); }
+.logbar:hover{ color:var(--ink2); }
+.logbar button{ height:20px; padding:0 7px; font-size:12px; }
+#log{
+  margin:7px 0 1px; height:96px; overflow:auto; resize:vertical;
+  background:rgba(250,248,244,.9); border:1px solid var(--line); border-radius:7px;
+  padding:7px 9px;
+  font:12px/1.55 "Cascadia Mono", Consolas, monospace;
+  color:#5c5750; white-space:pre-wrap; word-break:break-all;
+}
+
+/* 滚动条细一点，别抢戏 */
+::-webkit-scrollbar{ width:9px; height:9px; }
+::-webkit-scrollbar-thumb{ background:#ddd7cc; border-radius:99px; border:2px solid transparent; background-clip:content-box; }
+::-webkit-scrollbar-thumb:hover{ background:#cbc4b7; background-clip:content-box; }
+::-webkit-scrollbar-track{ background:transparent; }
+
+/* ---------- 轻量模式（设置里关掉「律动灯光」时生效） ---------- */
+/* 只留静态配色，所有 transform/背景动画停掉，低配机或卡顿时用 */
+body.fx-off .glow{ display:none; }
+body.fx-off .now-card::after,
+body.fx-off .track > i::after{ display:none; }
+body.fx-off .viz i{ animation:none !important; opacity:.5; transform:scaleY(.45); }
+body.fx-off .badge.on::before{ animation:none !important; }
+body.fx-off .lcur{ animation:none !important; text-shadow:none; }
+body.fx-off .card,
+body.fx-off .now-card{ box-shadow:var(--shadow) !important; border-color:var(--line) !important; }
+body.fx-off .track{ box-shadow:inset 0 1px 1px rgba(60,50,40,.04); }

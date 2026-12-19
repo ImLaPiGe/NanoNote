@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="nanonote-size" content="620x580">
+<title>Keil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bar">
+  <span class="sum" id="sum">Keil</span>
+  <span class="sp"></span>
+  <span class="msg" id="msg"></span>
+</div>
+<div id="recent" class="pane">
+  <div class="row">
+    <span class="k">工程根目录</span>
+    <input id="root" class="in" placeholder="例如 E:\project 或 D:\work\mcu">
+    <button class="act" id="pick">选目录</button>
+    <button class="act" id="scan">扫描</button>
+  </div>
+  <div id="list" class="list"></div>
+</div>
+<div id="add" class="pane" style="display:none">
+  <div class="row">
+    <span class="k">工程</span>
+    <span class="file" id="projname">未选</span>
+    <button class="act" id="pickproj">选 .uvprojx</button>
+  </div>
+  <div class="row" id="grouprow" style="display:none">
+    <span class="k">加到组</span>
+    <select id="group" class="in"></select>
+    <button class="act" id="pickfiles">选文件…</button>
+  </div>
+  <div id="picked" class="list small"></div>
+  <div class="row" id="actrow" style="display:none">
+    <span class="sp"></span>
+    <button class="act primary" id="doit">加入工程</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

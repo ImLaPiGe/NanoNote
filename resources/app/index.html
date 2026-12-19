@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>NanoNote</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <div id="appbg"></div>
+
+  <div id="top">
+  <header id="bar">
+    <div id="brand"></div>
+    <div id="drag"></div>
+    <div class="tools">
+      <button class="tool" id="btn-settings" title="设置">
+        <svg viewBox="0 0 24 24"><path d="M4 7h9.5M18.5 7H20M4 17h3.5M12.5 17H20"/><circle cx="16" cy="7" r="2.1"/><circle cx="10" cy="17" r="2.1"/></svg>
+      </button>
+      <button class="tool" id="btn-archive" title="归档 / 垃圾站">
+        <svg viewBox="0 0 24 24"><path d="M3.5 7.5h17M5.75 7.5V19a.75.75 0 0 0 .75.75h11a.75.75 0 0 0 .75-.75V7.5"/><path d="M10 11.5h4"/></svg>
+      </button>
+      <button class="tool" id="btn-pin" title="置顶">
+        <svg viewBox="0 0 24 24"><path d="M4.5 4.5h15"/><path d="M12 19.5V9"/><path d="M7.8 13.2L12 9l4.2 4.2"/></svg>
+      </button>
+      <button class="tool" id="btn-min" title="最小化">
+        <svg viewBox="0 0 24 24"><path d="M6 16.5h12"/></svg>
+      </button>
+      <button class="tool danger" id="btn-close" title="最小化到托盘">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav id="tabs">
+    <div id="tablist"></div>
+    <button class="tab-add tab-lock" id="tab-lock" title="锁定滚轮切页（滚轮不再换便签栏）">
+      <svg viewBox="0 0 24 24"><path d="M8 11V8a4 4 0 0 1 8 0v3"/><rect x="5.5" y="11" width="13" height="9" rx="2"/></svg>
+    </button>
+    <button class="tab-add" id="tab-add" title="新建便签栏 / 工具">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </nav>
+
+  </div>
+
+  <div id="addmenu">
+    <button class="addmi" data-add="board"><span>新建便签栏</span></button>
+    <button class="addmi" data-add="folder"><span>从文件夹读取…</span></button>
+    <button class="addmi has-sub" data-add="tool"><span>工具</span><span class="sub-arrow">›</span></button>
+  </div>
+  <div id="addsub"></div>
+
+  <main id="list"></main>
+  <div id="toolhost"></div>
+
+  <div id="empty"><span>Ctrl + 右键</span></div>
+
+  <footer id="searchbar">
+    <svg class="s-ico" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2L20 20"/></svg>
+    <input id="search" type="text" placeholder="搜索" spellcheck="false" autocomplete="off">
+    <button class="tool" id="search-clear" title="清除">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </footer>
+
+  <!-- 底栏全库搜索面板（search.js 渲染，默认隐藏） -->
+  <div id="searchpanel" hidden>
+    <div class="sp-head" id="sp-sum">全部数据 · 命中 0 条</div>
+    <div class="sp-chips" id="sp-chips"></div>
+    <div class="sp-body" id="sp-body"></div>
+  </div>
+
+  <!-- 全屏多行编辑器 -->
+  <section id="editor">
+    <div class="ed-head" id="ed-head">
+      <div class="ed-zone" id="ed-zone"></div>
+      <button class="tool" id="ed-ok" title="保存 (Ctrl+Enter)">
+        <svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>
+      </button>
+    </div>
+    <div class="ed-acts" id="ed-acts">
+      <button class="ed-act save" id="ed-save">保存</button>
+      <button class="ed-act plain" id="ed-exit">直接退出</button>
+    </div>
+    <textarea id="ed-area" spellcheck="false"></textarea>
+  </section>
+
+  <!-- 归档 / 垃圾站 -->
+  <section id="archive">
+    <div class="arch-head">
+      <button class="arch-tab on" data-pane="archive">归档</button>
+      <button class="arch-tab" data-pane="trash">垃圾站</button>
+      <div class="arch-sp"></div>
+      <button class="tool" id="arch-clean" title="清除空便签栏" style="display:none">
+        <svg viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V4.8h5V7"/><path d="M7 7l.9 12.2h8.2L17 7"/><path d="M10.2 11v5M13.8 11v5"/></svg>
+      </button>
+      <button class="tool" id="arch-all" title="全选 (Ctrl+A)">
+        <svg viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="3"/><path d="M8.4 12.1l2.7 2.7 4.7-5.3"/></svg>
+      </button>
+      <button class="tool" id="arch-close" title="关闭">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="arch-bulk">
+      <span id="arch-bulk-n">已选 0 项</span>
+      <button class="ed-act save" id="arch-bulk-restore">恢复</button>
+      <button class="ed-act plain" id="arch-bulk-purge">彻底删除</button>
+      <button class="tool" id="arch-bulk-clear" title="取消选择">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="arch-list"></div>
+  </section>
+
+  <div id="ctx">
+    <button class="ctx-item" data-act="check">打钩</button>
+    <button class="ctx-item" data-act="copy">复制</button>
+    <button class="ctx-item" data-act="copypath">复制文件路径</button>
+    <button class="ctx-item" data-act="fulledit">全屏编辑</button>
+    <button class="ctx-item" data-act="notepad">用记事本打开</button>
+    <button class="ctx-item" data-act="openpath">在资源管理器中打开</button>
+    <button class="ctx-item" data-act="toboard">复制为新便签栏</button>
+    <button class="ctx-item has-sub" data-act="saveas">保存为<span class="sub-arrow">›</span></button>
+    <div id="ctx-tools"></div>
+    <button class="ctx-item" data-act="archive">归档</button>
+  </div>
+  <div id="ctx-sub"></div>
+  <div id="gmenu"></div>
+  <div id="tabctx">
+    <button class="ctx-item" data-tabact="rename">重命名便签页</button>
+    <button class="ctx-item" data-tabact="dup">复制便签页</button>
+    <button class="ctx-item" data-tabact="merge">复制为新便签栏</button>
+    <button class="ctx-item" data-tabact="ainame">AI 取名</button>
+    <button class="ctx-item danger" data-tabact="del">删除便签页</button>
+  </div>
+  <div id="ticker"></div>
+
+  <!-- 设置：左侧分组，右侧内容 -->
+  <section id="settings">
+    <div class="set-head">
+      <span>设置</span>
+      <button class="tool" id="set-close" title="关闭">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="set-wrap">
+      <nav class="set-nav">
+        <button class="set-nav-i on" data-pane="general">通用</button>
+        <button class="set-nav-i" data-pane="look">外观</button>
+        <button class="set-nav-i" data-pane="search">搜索</button>
+        <button class="set-nav-i" data-pane="tools">工具</button>
+        <button class="set-nav-i" data-pane="api">接口</button>
+      </nav>
+      <div class="set-main">
+
+        <div class="set-pane on" data-pane="general">
+          <label class="set-label" for="set-exts">「保存为」的后缀（逗号分隔）</label>
+          <textarea id="set-exts" spellcheck="false" rows="3"></textarea>
+          <div class="set-hint">例如 .txt, .md, .py</div>
+
+          <div class="set-label" style="margin-top:0.75rem">顶栏标签行数</div>
+          <div class="set-row">
+            <span class="set-k">最多显示行数</span>
+            <select id="set-tab-rows" class="set-sel">
+              <option value="1">1 行</option>
+              <option value="2">2 行</option>
+              <option value="3">3 行</option>
+              <option value="4">4 行</option>
+              <option value="5">5 行</option>
+              <option value="6">6 行</option>
+            </select>
+          </div>
+          <div class="set-hint">1 行为原来的单行横向滚动；2 行以上按 Z 字序自动换行，顶栏高度跟着行数走，下面列表自动让位。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">滚轮切页速度</div>
+          <div class="set-row">
+            <span class="set-k">速度</span>
+            <input id="set-tab-speed" type="range" min="1" max="10" step="1">
+            <b class="set-v" id="set-tab-speed-v">6</b>
+          </div>
+          <div class="set-hint">1 最慢、10 最快。调大后同样一次滑动会跨过更多便签页；标签栏和便签页空白处都生效，松手后自动保存。</div>
+
+          <div class="set-row" style="margin-top:0.5rem">
+            <span class="set-k">锁定滚轮切页</span>
+            <input id="set-tab-lock" type="checkbox">
+          </div>
+          <div class="set-hint">勾上后任何位置的滚轮都不再切页（只保留原生滚动）。串口终端这类要独占滚轮的工具靠它。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">拖出纯文本</div>
+          <div class="set-row">
+            <span class="set-k">不超过（字符）就复制文字</span>
+            <input id="set-drag-text-max" type="number" min="0" max="200000" step="10" style="width:6rem">
+          </div>
+          <div class="set-hint">便签正文不超过这个长度时，拖出去只是把文字放进剪贴板，不生成 .txt；超过才拖出成文件。0 = 全部拖成文件。文件 / 文件夹便签不受影响。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">启动</div>
+          <div class="set-row">
+            <span class="set-k">开机自动启动</span>
+            <input id="set-autostart" type="checkbox">
+          </div>
+          <div class="set-hint">开机后自动运行 NanoNote，直接收进托盘不弹窗。静默后台的工具（比如酷狗）会跟着一起起来。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">按键（没有选中便签时，在标签网格内移动）</div>
+          <div class="set-row">
+            <span class="set-k">左移一栏 / 左移一格</span>
+            <button class="ed-act plain key-cap" id="key-prev" data-key="prevBoard">a</button>
+          </div>
+          <div class="set-row">
+            <span class="set-k">右移一栏 / 右移一格</span>
+            <button class="ed-act plain key-cap" id="key-next" data-key="nextBoard">f</button>
+          </div>
+          <div class="set-row">
+            <span class="set-k">上移一行</span>
+            <button class="ed-act plain key-cap" id="key-up" data-key="gridUp">w</button>
+          </div>
+          <div class="set-row">
+            <span class="set-k">下移一行</span>
+            <button class="ed-act plain key-cap" id="key-down" data-key="gridDown">s</button>
+          </div>          <div class="set-row">
+            <span class="set-k">锁定 / 恢复滚轮切页</span>
+            <button class="ed-act plain key-cap" id="key-wheel" data-key="wheelLock">Tab</button>
+          </div>
+          <div class="set-hint">点按钮后按任意键即可绑定，Esc 取消。Tab 默认用来锁定/恢复滚轮切页。上/下按列对齐跨行，目标行不够长时落到该行最后一个标签。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">托盘</div>
+          <div class="set-row">
+            <span class="set-k" style="width:4.5rem">显示 / 隐藏</span>
+            <button class="ed-act plain" id="key-tray" title="点击后按组合键">未设置</button>
+          </div>
+          <div class="set-hint">可用单个 F1~F12 / PrintScreen 这类功能键，也可 Ctrl / Alt / Shift + 字母数字。Esc 取消，Backspace 清除。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">AI（给便签栏自动取名）</div>
+          <div class="set-row">
+            <span class="set-k">接口地址</span>
+            <input id="set-ai-base" type="text" placeholder="https://api.openai.com/v1" style="flex:1;min-width:0">
+          </div>
+          <div class="set-row">
+            <span class="set-k">密钥</span>
+            <input id="set-ai-key" type="password" placeholder="sk-..." style="flex:1;min-width:0">
+          </div>
+          <div class="set-row">
+            <span class="set-k">模型</span>
+            <input id="set-ai-model" type="text" placeholder="gpt-4o-mini" style="flex:1;min-width:0">
+          </div>
+          <div class="set-hint">OpenAI 兼容接口（地址填到 /v1 为止，请求走 chat/completions）。填好后右键便签栏 →「AI 取名」。留空则不起作用，也不会外发任何内容。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">数据</div>
+          <div class="set-row">
+            <button class="ed-act plain" id="set-open-data" style="flex:1">打开数据目录</button>
+          </div>
+          <div class="set-row" style="margin-top:0.375rem">
+            <button class="ed-act plain" id="set-quit" style="flex:1">退出 NanoNote</button>
+          </div>
+          <div class="set-hint">notes.json 与自动备份 notes.bak.1~3.json 都在这里。</div>
+
+          <div class="set-actions">
+            <button class="ed-act save" id="set-save">保存</button>
+            <button class="ed-act plain" id="set-reset">恢复默认</button>
+          </div>
+        </div>
+
+        <div class="set-pane" data-pane="look">
+          <div class="set-label">图片便签缩略图</div>
+          <div class="set-row">
+            <span class="set-k">填充</span>
+            <select id="set-thumb-fit">
+              <option value="cover">铺满裁切</option>
+              <option value="contain">完整显示</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <span class="set-k">遮罩</span>
+            <input id="set-thumb-mask" type="range" min="0" max="100" step="1">
+            <b class="set-v" id="set-thumb-mask-v">70%</b>
+          </div>
+
+          <div class="set-label" style="margin-top:0.75rem">悬停图片标签时的窗口背景</div>
+          <div class="set-row">
+            <span class="set-k">遮罩</span>
+            <input id="set-bg-mask" type="range" min="0" max="100" step="1">
+            <b class="set-v" id="set-bg-mask-v">85%</b>
+          </div>
+          <div class="set-row">
+            <span class="set-k">模糊</span>
+            <input id="set-bg-blur" type="range" min="0" max="24" step="1">
+            <b class="set-v" id="set-bg-blur-v">0px</b>
+          </div>
+          <div class="set-label" style="margin-top:0.75rem">文件图标</div>
+          <div class="set-row">
+            <span class="set-k">遮罩</span>
+            <input id="set-ico-mask" type="range" min="0" max="100" step="1">
+            <b class="set-v" id="set-ico-mask-v">55%</b>
+          </div>
+          <div class="set-hint">图标与图标主色晕的遮罩强度。0% 全通透（图标最抢眼），100% 几乎盖成白底。</div>
+
+          <div class="set-hint">鼠标停在图片便签的后缀标签上，整个窗口换成该图。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">行尾框选热区</div>
+          <div class="set-row">
+            <span class="set-k">带后缀</span>
+            <input id="set-tail-bdg" type="range" min="40" max="200" step="4">
+            <b class="set-v" id="set-tail-bdg-v">52px</b>
+          </div>
+          <div class="set-row">
+            <span class="set-k">纯文本</span>
+            <input id="set-tail-text" type="range" min="40" max="200" step="4">
+            <b class="set-v" id="set-tail-text-v">52px</b>
+          </div>
+          <div class="set-hint">便签行右侧这一段按住拖动可直接框选，不必按 Shift。单击行为不变。<br>下限 40px 是删除按钮那一段（那里也要能按住拖）。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">颜色与后缀</div>
+          <div class="set-row">
+            <button class="ed-act plain" id="set-open-look" style="flex:1">打开配置文件</button>
+          </div>
+          <div class="set-hint">在文件里改选框颜色、粗细和各后缀颜色，保存后立即生效。</div>
+
+          <div class="set-actions">
+            <button class="ed-act save" id="set-look-save">保存</button>
+            <button class="ed-act plain" id="set-look-reset">恢复默认</button>
+          </div>
+        </div>
+
+        <div class="set-pane" data-pane="search">
+          <div class="set-label">检索范围</div>
+          <div class="set-row">
+            <span class="set-k">归档 / 垃圾站</span>
+            <select id="set-sp-archive">
+              <option value="1">包含</option>
+              <option value="0">不包含</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <span class="set-k">便签栏名称</span>
+            <select id="set-sp-board-name">
+              <option value="1">包含</option>
+              <option value="0">不包含</option>
+            </select>
+          </div>
+          <div class="set-row">
+            <span class="set-k">附加信息 meta</span>
+            <select id="set-sp-meta">
+              <option value="1">包含</option>
+              <option value="0">不包含</option>
+            </select>
+          </div>
+          <div class="set-hint">当前栏与其它栏的便签正文始终参与检索。附加信息指工具通过接口写入的 meta 字段（如原始路径）。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">结果与性能</div>
+          <div class="set-row">
+            <span class="set-k">最多结果</span>
+            <input id="set-sp-max" type="range" min="50" max="500" step="10">
+            <b class="set-v" id="set-sp-max-v">200</b>
+          </div>
+          <div class="set-row">
+            <span class="set-k">输入防抖</span>
+            <input id="set-sp-debounce" type="range" min="0" max="300" step="10">
+            <b class="set-v" id="set-sp-debounce-v">60ms</b>
+          </div>
+          <div class="set-hint">防抖越大越省 CPU，结果出现稍慢；0 表示即时检索。</div>
+
+          <div class="set-actions">
+            <button class="ed-act save" id="set-sp-save">保存</button>
+            <button class="ed-act plain" id="set-sp-reset">恢复默认</button>
+          </div>
+        </div>
+
+        <div class="set-pane" data-pane="tools">
+          <div class="set-label">已安装工具</div>
+          <div id="set-tools-list"></div>
+          <div class="set-row">
+            <button class="ed-act plain" id="set-tools-reload" style="flex:1">全局刷新</button>
+          </div>
+          <div class="set-row" style="margin-top:0.375rem">
+            <button class="ed-act plain" id="set-tools-opendir" style="flex:1">打开工具目录…</button>
+          </div>
+          <div class="set-hint">工具放在 tools/ 目录里就行，放进来自动热载。改渲染层代码（js / css / html）也会自动热载，不用退出重启；主进程文件（main.js、preload.js）改了仍需退出重开。「全局刷新」是手动兜底，会重新加载整个界面。上面列的是当前扫到的工具，点「打开」直接开一个新工具栏。</div>
+
+          <div class="set-label" style="margin-top:0.75rem">工具设置</div>
+          <div class="set-hint" id="set-tools-empty">上面的工具都没有声明设置项。工具在 register 的 caps 里写 settings 即可出现在这里。</div>
+          <div id="set-tools"></div>
+        </div>
+
+        <div class="set-pane" data-pane="api">
+          <div class="api-bar">
+            <span class="api-dot" id="api-dot"></span>
+            <code id="api-url">未启动</code>
+          </div>
+          <div class="api-hint">本机任意程序可直接读写全部便签，无需鉴权、无需加锁。</div>
+          <div class="set-actions">
+            <button class="ed-act save" id="api-copy">复制给 AI 的说明</button>
+            <button class="ed-act plain" id="api-refresh">刷新状态</button>
+          </div>
+          <div id="api-plugins"></div>
+          <div class="api-console">
+            <div class="api-c-row">
+              <select id="api-method">
+                <option>GET</option><option>POST</option><option>PATCH</option><option>DELETE</option>
+              </select>
+              <input id="api-path" type="text" spellcheck="false" placeholder="/api/state">
+              <button class="ed-act save" id="api-send">发送</button>
+            </div>
+            <textarea id="api-body" spellcheck="false" rows="2" placeholder='{"text":"新便签"}'></textarea>
+            <pre id="api-out"></pre>
+          </div>
+          <div id="api-list"></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <div id="marquee"></div>
+  <div id="toast">
+    <svg viewBox="0 0 12 12"><path d="M2 6.4l2.6 2.6L10 3.6"/></svg>
+  </div>
+
+</div>
+
+<!-- 核心：DOM 引用 / 状态 / 序列化 -->
+<script src="core/dom.js"></script>
+<script src="core/state.js"></script>
+<script src="core/text.js"></script>
+<script src="core/type.js"></script>
+<script src="core/model.js"></script>
+<script src="core/serialize.js"></script>
+
+<!-- 渲染：持久化与列表 -->
+<script src="render/persist.js"></script>
+<script src="render/row.js"></script>
+<script src="render/typeico.js"></script>
+<script src="render/media.js"></script>
+<script src="render/ai.js"></script>
+<script src="render/list.js"></script>
+<script src="render/look.js"></script>
+
+<!-- UI：toast / 菜单 / 标签栏 -->
+<script src="ui/toast.js"></script>
+<script src="ui/menu/gmenu.js"></script>
+<script src="ui/menu/ctx.js"></script>
+<script src="tabs/grid.js"></script>
+
+<!-- 历史撤销 -->
+<script src="history/undo.js"></script>
+
+<!-- 搜索面板 -->
+<script src="search/retrieve.js"></script>
+<script src="search/panel.js"></script>
+<script src="search/nav.js"></script>
+<script src="search/settings.js"></script>
+
+<!-- 便签操作 -->
+<script src="notes/check.js"></script>
+<script src="notes/remove.js"></script>
+<script src="notes/write.js"></script>
+<script src="notes/folder.js"></script>
+
+<!-- 编辑器 -->
+<script src="editor/edit.js"></script>
+<script src="editor/code.js"></script>
+<script src="editor/panel.js"></script>
+<script src="editor/board.js"></script>
+<script src="editor/bulk.js"></script>
+
+<!-- 交互：选择 / 拖拽 / 框选 -->
+<script src="interact/selection.js"></script>
+<script src="interact/checkbox.js"></script>
+<script src="interact/ctx.js"></script>
+<script src="interact/drag-row.js"></script>
+<script src="interact/drag-out.js"></script>
+<script src="interact/marquee.js"></script>
+
+<!-- 工具贡献到界面 -->
+<script src="contrib/core.js"></script>
+<script src="contrib/topbar.js"></script>
+<script src="contrib/menu.js"></script>
+<script src="contrib/mount.js"></script>
+
+<!-- 设置 -->
+<script src="settings/keys.js"></script>
+<script src="settings/exts.js"></script>
+<script src="settings/pane.js"></script>
+<script src="settings/tray.js"></script>
+
+<!-- 事件绑定 -->
+<script src="events/list.js"></script>
+<script src="events/search.js"></script>
+<script src="events/tabs.js"></script>
+<script src="events/keys.js"></script>
+<script src="events/ctxmenu.js"></script>
+<script src="events/dragdrop.js"></script>
+<script src="tools/ctx-hooks.js"></script>
+
+<!-- 工具宿主 / 工具 API -->
+<script src="tools/notes-api.js"></script>
+<script src="tools/bridge.js"></script>
+<script src="toolhost/state.js"></script>
+<script src="toolhost/caps.js"></script>
+<script src="toolhost/mount.js"></script>
+<script src="toolhost/ctx-menu.js"></script>
+
+<!-- 本地 HTTP API -->
+<script src="api/search.js"></script>
+<script src="api/render.js"></script>
+<script src="api/el.js"></script>
+<script src="api/page.js"></script>
+
+<!-- 应用外壳与启动（必须最后） -->
+<script src="app/bus.js"></script>
+<script src="app/boot.js"></script>
+<script src="app/normalize.js"></script>
+</body>
+</html>
+

@@ -1,0 +1,107 @@
+* { box-sizing: border-box; }
+html, body { margin:0; height:100%; overflow:hidden; }
+body{
+  font: 13px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #222; background:#fff;
+}
+#root{ display:flex; flex-direction:column; height:100%; }
+#bar{
+  display:flex; align-items:center; gap:4px;
+  padding:4px 6px; border-bottom:1px solid #e6e6e6;
+  flex:none;
+}
+.sp{ flex:1; }
+select, .btn{
+  height:24px; border:1px solid #d6d6d6; background:#fff;
+  color:#222; font:inherit; font-size:13px; padding:0 6px; cursor:pointer;
+}
+select{ max-width:90px; }
+.btn:hover{ background:#f5f5f5; }
+.btn.primary{ border-color:#0b7a56; color:#0b6b4a; background:#eef9f3; }
+.btn.primary.on{ background:#0b7a56; color:#fff; }
+.btn.ico{ width:24px; padding:0; }
+.mini{ display:inline-flex; align-items:center; gap:2px; font-size:11px; color:#666; cursor:pointer; white-space:nowrap; }
+.mini input{ margin:0; }
+
+#out-wrap{ flex:1 1 auto; min-height:0; position:relative; display:flex; }
+#out{
+  flex:1 1 auto; min-height:0; overflow:auto;
+  padding:4px 6px; white-space:pre-wrap; word-break:break-all;
+  font: 13px/20px Consolas, "Cascadia Mono", monospace;
+  outline:none; user-select:text; cursor:text;
+}
+#tobottom{
+  position:absolute; right:14px; bottom:12px;
+  width:38px; height:38px; border-radius:50%;
+  border:1px solid #9fd0b7; background:#eef9f3; color:#0b6b4a;
+  font-size:20px; line-height:1; cursor:pointer;
+  display:none; box-shadow:0 3px 12px rgba(0,0,0,.18);
+}
+#tobottom.show{ display:block; }
+#out .ln{ display:block; }
+#out .gap{ display:block; height:8px; }
+#out .meta{ color:#a0a0a0; }
+#out .sel{ background:#dff3ea; }
+
+#inputbar{ flex:none; border-top:1px solid #e6e6e6; padding:4px 6px; }
+#in{ width:100%; resize:none; border:1px solid #d6d6d6; font:inherit; font-size:13px; padding:3px 5px; outline:none; }
+/* 从便签拖入的内容：蓝色标注，用户一动键盘就恢复 */
+#in.dropped{
+  color:#12579C;
+  border-color:#7fb2e5;
+  background:#f3f8ff;
+  box-shadow: inset 3px 0 0 #12579C;
+}
+.acts{ display:flex; align-items:center; gap:8px; margin-top:3px; }
+#sentinfo{ margin-left:auto; color:#999; font-size:11px; }
+
+#ctx{
+  position:fixed; display:none; z-index:50;
+  background:#fff; border:1px solid #d6d6d6; box-shadow:0 4px 14px rgba(0,0,0,.14);
+  padding:2px 0; min-width:110px;
+}
+#ctx.show{ display:block; }
+#ctx button{
+  display:block; width:100%; text-align:left;
+  border:0; background:transparent; padding:3px 10px;
+  font:inherit; font-size:12px; cursor:pointer; color:#222;
+}
+#ctx button:hover{ background:#f0f0f0; }
+
+#settings-panel{
+  display:none; position:fixed; right:6px; top:32px; z-index:60;
+  width:190px; background:#fff; border:1px solid #d6d6d6;
+  box-shadow:0 6px 18px rgba(0,0,0,.16); padding:8px;
+}
+#settings-panel.show{ display:block; }
+.sh{ font-weight:600; margin-bottom:6px; display:flex; justify-content:space-between; }
+.sh button{ border:0; background:transparent; cursor:pointer; font-size:16px; line-height:1; }
+.row{ display:flex; align-items:center; gap:6px; margin:4px 0; font-size:12px; }
+.row>span:first-child{ width:60px; color:#666; }
+.row select{ flex:1; max-width:none; }
+#cfg-save{ margin-top:8px; width:100%; }
+
+/* 本地日志查看 */
+.btn.mini{ padding: 2px 8px; font-size: 12px; line-height: 16px; }
+.logrow{ margin-top: 6px; }
+#logview{
+  position: fixed; inset: 0; z-index: 60;
+  display: none; flex-direction: column;
+  background: #fff;
+}
+#logview.show{ display: flex; }
+.lv-head{
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e6e8ea;
+}
+#lv-title{ flex: 1; font-size: 12px; color: #6b7280; }
+#lv-body{
+  flex: 1 1 auto; min-height: 0;
+  margin: 0; padding: 6px 8px;
+  overflow: auto;
+  font: 12px/16px Consolas, "Cascadia Mono", monospace;
+  white-space: pre-wrap; word-break: break-all;
+  color: #374151;
+  user-select: text;
+}

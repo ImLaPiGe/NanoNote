@@ -1,0 +1,7 @@
+{
+  "id": "serial",
+  "name": "串口",
+  "entry": "index.html",
+  "icon": "COM",
+  "description": "串口调试工具，独立内核 + stdio 桥接"
+}

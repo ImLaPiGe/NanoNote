@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="nanonote-size" content="560x520">
+<title>通知</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bar">
+  <span class="dot" id="dot"></span>
+  <span class="sum" id="sum">通知</span>
+  <span class="sp"></span>
+  <button class="act" id="btn-read">全部已读</button>
+  <button class="act" id="btn-clear">清空</button>
+</div>
+<div id="list"></div>
+<div class="empty" id="empty">
+  还没有通知
+  <span>POST http://127.0.0.1:7719/api/notify</span>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

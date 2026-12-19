@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>NanoNote 增强台</title>
+<style>
+/* SECTION: tokens */
+:root{
+  --bg:#F4F0E7;
+  --panel:#FBF8F1;
+  --card:#FFFDF7;
+  --ink:#2A241B;
+  --muted:#8A7F6D;
+  --line:#E4DCCB;
+  --line-soft:#F0E9DB;
+  --accent:#B0552D;
+  --accent-soft:#F4E4D5;
+  --accent-2:#3E6B52;
+  --accent-2-soft:#E3EDE5;
+  --danger:#A63A2E;
+  --danger-soft:#F7E3DF;
+  --ok:#3F7A56;
+  --shadow:0 1px 2px rgba(60,45,25,.05), 0 10px 30px rgba(60,45,25,.07);
+  --radius:14px;
+  --serif:"Songti SC","STSong",Georgia,"Times New Roman",serif;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+[data-theme="dark"]{
+  --bg:#14120E;
+  --panel:#1C1913;
+  --card:#221E17;
+  --ink:#EFE7D7;
+  --muted:#9C917E;
+  --line:#363024;
+  --line-soft:#2A251C;
+  --accent:#E08B5F;
+  --accent-soft:#3A2A1E;
+  --accent-2:#86BD9C;
+  --accent-2-soft:#22322A;
+  --danger:#E48373;
+  --danger-soft:#3A211C;
+  --ok:#86BD9C;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 32px rgba(0,0,0,.35);
+}
+
+/* SECTION: base */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.6;
+  min-height:100vh;
+  background-image:radial-gradient(circle at 12% -10%, rgba(176,85,45,.08), transparent 42%),radial-gradient(circle at 88% 0%, rgba(62,107,82,.07), transparent 40%);
+}
+[hidden]{display:none !important}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}
+input,textarea,select{font:inherit;color:inherit}
+a{color:var(--accent)}
+h1,h2,h3{margin:0;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+::selection{background:var(--accent-soft);color:var(--ink)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* SECTION: topbar */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  padding:12px clamp(16px,3vw,32px);
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:saturate(1.4) blur(10px);
+  border-bottom:1px solid var(--line-soft);
+}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand .mark{
+  width:22px;height:22px;border-radius:6px;flex:0 0 auto;
+  background:linear-gradient(150deg,var(--accent),#D98A5F);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);
+  align-self:center;
+}
+.brand h1{font-family:var(--serif);font-size:20px;letter-spacing:.02em;white-space:nowrap}
+.brand .sub{font-size:11.5px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}
+.top-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap}
+.tbtn{
+  padding:7px 11px;border-radius:9px;border:1px solid transparent;
+  font-size:13px;color:var(--muted);transition:.15s;
+  min-height:34px;
+}
+.tbtn:hover{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.status{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:6px 11px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);font-size:12.5px;color:var(--muted);
+  cursor:pointer;min-height:32px;
+}
+.status i{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.status.on i{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent)}
+.status.off i{background:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb, var(--danger) 20%, transparent)}
+
+/* SECTION: layout */
+.wrap{max-width:1460px;margin:0 auto;padding:20px clamp(16px,3vw,32px) 64px}
+.layout{display:grid;grid-template-columns:252px minmax(0,1fr);gap:22px;align-items:start}
+.sidebar{position:sticky;top:76px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.content{min-width:0}
+
+/* SECTION: search */
+.search{
+  display:flex;align-items:center;gap:8px;
+  background:var(--panel);border:1px solid var(--line);border-radius:11px;
+  padding:0 10px;height:40px;
+}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.search svg{flex:0 0 auto;opacity:.5}
+.search input{border:0;background:none;outline:0;width:100%;min-width:0;font-size:14px}
+.search input::placeholder{color:var(--muted)}
+.search .clear{border-radius:50%;width:22px;height:22px;line-height:1;color:var(--muted)}
+.search .clear:hover{background:var(--line-soft);color:var(--ink)}
+
+/* SECTION: sidebar boards */
+.side-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+.side-head span{font-size:11.5px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.add-board{
+  width:26px;height:26px;border-radius:8px;border:1px solid var(--line);
+  color:var(--muted);font-size:17px;line-height:1;display:grid;place-items:center;background:var(--panel);
+}
+.add-board:hover{border-color:var(--accent);color:var(--accent)}
+.board-list{display:flex;flex-direction:column;gap:3px}
+.board-item{
+  display:flex;align-items:center;gap:8px;width:100%;
+  padding:9px 10px;border-radius:10px;border:1px solid transparent;
+  text-align:left;transition:.15s;min-width:0;
+}
+.board-item:hover{background:var(--panel);border-color:var(--line-soft)}
+.board-item.active{background:var(--panel);border-color:var(--line);box-shadow:var(--shadow)}
+.board-item .dot{width:6px;height:6px;border-radius:50%;background:var(--line);flex:0 0 auto}
+.board-item.active .dot{background:var(--accent)}
+.board-item .name{
+  flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.board-item .count{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.board-item input{
+  flex:1;min-width:0;border:1px solid var(--accent);border-radius:6px;background:var(--card);
+  padding:2px 6px;font-size:14px;outline:0;
+}
+.new-board{display:flex}
+.new-board input{
+  width:100%;height:36px;border:1px dashed var(--line);background:var(--panel);
+  border-radius:10px;padding:0 10px;font-size:14px;outline:0;
+}
+.new-board input:focus{border-color:var(--accent);border-style:solid}
+
+/* SECTION: sidebar nav */
+.side-nav{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line-soft);padding-top:10px;margin-top:2px}
+.side-nav button{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border-radius:9px;font-size:13.5px;color:var(--muted);
+}
+.side-nav button:hover{background:var(--panel);color:var(--ink)}
+.side-nav button.active{background:var(--accent-soft);color:var(--accent)}
+.side-nav b{font-weight:500;font-size:11.5px;font-variant-numeric:tabular-nums}
+.side-foot{margin-top:auto;padding:10px 4px 0;font-size:11.5px;color:var(--muted);line-height:1.7}
+.side-foot kbd{
+  font-family:var(--sans);font-size:10.5px;border:1px solid var(--line);border-bottom-width:2px;
+  border-radius:4px;padding:1px 4px;background:var(--panel);color:var(--muted);
+}
+
+/* SECTION: content head */
+.content-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.content-head h2{font-family:var(--serif);font-size:26px;line-height:1.25;letter-spacing:.01em;word-break:break-word}
+.content-head .sub{font-size:12.5px;color:var(--muted);margin-top:4px}
+.filters{display:flex;gap:2px;margin-left:auto;background:var(--panel);border:1px solid var(--line);padding:3px;border-radius:10px}
+.filters button{padding:5px 11px;border-radius:7px;font-size:12.5px;color:var(--muted);min-height:30px}
+.filters button.active{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.back-btn{display:none;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.back-btn:hover{color:var(--ink)}
+
+/* SECTION: composer */
+.composer{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:12px 14px 10px;margin-bottom:18px;transition:.2s;
+}
+.composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.composer textarea{
+  width:100%;border:0;background:none;outline:0;resize:vertical;
+  min-height:48px;max-height:260px;font-size:15px;line-height:1.65;
+}
+.composer textarea::placeholder{color:var(--muted)}
+.composer-bar{display:flex;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}
+.composer .hint{font-size:11.5px;color:var(--muted)}
+.btn{
+  border:1px solid var(--accent);background:var(--accent);color:#FFF8F1;
+  padding:7px 16px;border-radius:9px;font-size:13.5px;min-height:36px;
+  transition:.15s;
+}
+.btn:hover{filter:brightness(1.06)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn.danger{background:transparent;border-color:var(--line);color:var(--danger)}
+.btn.danger:hover{border-color:var(--danger);background:var(--danger-soft)}
+.btn.tiny{padding:4px 10px;font-size:12px;min-height:28px}
+
+/* SECTION: notes */
+.note-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:14px;align-items:start}
+.note{
+  position:relative;display:flex;flex-direction:column;gap:8px;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:12px 14px 12px;min-height:96px;box-shadow:var(--shadow);
+  transition:transform .14s, box-shadow .18s, border-color .18s;
+}
+.note:hover{border-color:color-mix(in srgb, var(--accent) 35%, var(--line));transform:translateY(-1px)}
+.note-top{display:flex;align-items:flex-start;gap:8px}
+.note-check{
+  width:19px;height:19px;border-radius:50%;border:1.5px solid var(--line);
+  flex:0 0 auto;position:relative;margin-top:3px;transition:.15s;background:transparent;
+}
+.note-check:hover{border-color:var(--accent-2)}
+.note-check[aria-checked="true"]{background:var(--accent-2);border-color:var(--accent-2)}
+.note-check[aria-checked="true"]::after{
+  content:"";position:absolute;left:6px;top:3px;width:4px;height:8px;
+  border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(40deg);
+}
+.note-actions{display:flex;gap:1px;margin-left:auto;opacity:0;transition:opacity .15s;flex-wrap:wrap;justify-content:flex-end}
+.note:hover .note-actions,.note:focus-within .note-actions{opacity:1}
+.note-actions button{
+  font-size:11.5px;color:var(--muted);padding:3px 6px;border-radius:6px;
+  min-height:26px;
+}
+.note-actions button:hover{background:var(--line-soft);color:var(--ink)}
+.note-actions button[data-act="trash"]:hover{color:var(--danger);background:var(--danger-soft)}
+.note-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.note-text{
+  white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.62;
+}
+.note-text.is-empty{color:var(--muted);font-style:italic}
+.note-edit{
+  width:100%;border:1px solid var(--accent);border-radius:8px;background:var(--bg);
+  padding:6px 8px;font-size:14.5px;line-height:1.6;resize:vertical;min-height:80px;outline:0;
+}
+.note-meta{display:flex;flex-wrap:wrap;gap:5px}
+.chip{
+  font-size:11px;line-height:1.6;padding:1px 7px;border-radius:999px;
+  background:var(--accent-soft);color:var(--accent);max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.chip.board{background:var(--accent-2-soft);color:var(--accent-2)}
+.chip.plain{background:var(--line-soft);color:var(--muted)}
+.note.done{background:color-mix(in srgb, var(--card) 60%, var(--bg))}
+.note.done .note-text{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb, var(--muted) 55%, transparent)}
+.note.done .chip{opacity:.6}
+
+/* SECTION: archive list */
+.archive-grid{display:flex;flex-direction:column;gap:8px}
+.archive-item{
+  display:flex;align-items:flex-start;gap:12px;
+  background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 14px;
+}
+.archive-item .t{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word;font-size:14px}
+.archive-item .t.empty{color:var(--muted);font-style:italic}
+.archive-item .acts{display:flex;gap:2px;flex-wrap:wrap}
+.archive-item .acts button{font-size:12px;color:var(--muted);padding:3px 8px;border-radius:6px;min-height:28px}
+.archive-item .acts button:hover{background:var(--line-soft);color:var(--ink)}
+.archive-item .acts button[data-act="hard"]:hover{color:var(--danger);background:var(--danger-soft)}
+
+/* SECTION: empty & banner */
+.empty{
+  border:1px dashed var(--line);border-radius:var(--radius);
+  padding:44px 20px;text-align:center;color:var(--muted);background:color-mix(in srgb,var(--panel) 55%, transparent);
+}
+.empty strong{display:block;color:var(--ink);font-family:var(--serif);font-size:17px;margin-bottom:6px;font-weight:600}
+.banner{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  background:var(--danger-soft);border:1px solid color-mix(in srgb,var(--danger) 30%, var(--line));
+  color:var(--danger);border-radius:11px;padding:10px 14px;margin-bottom:16px;font-size:13px;
+}
+.banner span{flex:1;min-width:180px}
+.banner button{font-size:12.5px;text-decoration:underline;color:inherit}
+
+/* SECTION: modal */
+.modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:16px}
+.modal-backdrop{position:absolute;inset:0;background:rgba(30,24,16,.42);backdrop-filter:blur(2px)}
+.sheet{
+  position:relative;width:min(560px,100%);max-height:86vh;overflow:auto;
+  background:var(--panel);border:1px solid var(--line);border-radius:18px;
+  box-shadow:0 24px 64px rgba(20,15,8,.28);padding:18px 20px 16px;
+  display:flex;flex-direction:column;gap:14px;
+}
+.sheet header{display:flex;align-items:center;gap:12px}
+.sheet header h2{font-family:var(--serif);font-size:19px;flex:1}
+.sheet header .x{width:30px;height:30px;border-radius:8px;color:var(--muted);display:grid;place-items:center;font-size:16px}
+.sheet header .x:hover{background:var(--line-soft);color:var(--ink)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field > span{font-size:12px;color:var(--muted);letter-spacing:.03em}
+.field textarea,.field input{
+  width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;
+  padding:9px 11px;font-size:14px;outline:0;resize:vertical;
+}
+.field textarea:focus,.field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.sheet footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px}
+.sheet footer .spacer{flex:1}
+.sheet .prose{font-size:13.5px;line-height:1.75;color:var(--ink)}
+.sheet .prose p + p{margin-top:8px}
+.sheet .prose ol,.sheet .prose ul{margin:6px 0 0;padding-left:20px}
+.sheet .prose li{margin:3px 0}
+.code-box{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:220px;overflow:auto}
+.code-box pre{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.6;white-space:pre;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row .grow{flex:1;min-width:180px}
+.hr{height:1px;background:var(--line-soft);margin:2px 0}
+
+/* SECTION: toast */
+.toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:120;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;padding:0 12px;width:100%;max-width:520px}
+.toast{
+  background:var(--ink);color:var(--bg);font-size:13px;padding:9px 16px;border-radius:999px;
+  box-shadow:0 10px 24px rgba(0,0,0,.18);animation:pop .22s ease-out;
+  max-width:100%;text-align:center;
+}
+.toast.err{background:var(--danger);color:#FFF7F4}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* SECTION: responsive */
+@media (max-width:900px){
+  .wrap{padding:14px 12px 72px}
+  .layout{grid-template-columns:minmax(0,1fr);gap:14px}
+  .sidebar{position:static}
+  .board-list{flex-direction:row;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+  .board-item{flex:0 0 auto;max-width:190px}
+  .side-nav{flex-direction:row;border-top:0;padding-top:0;margin-top:0;gap:8px;flex-wrap:wrap}
+  .side-nav button{border:1px solid var(--line);background:var(--panel);flex:1 1 auto;justify-content:center}
+  .side-foot{display:none}
+  .topbar{padding:10px 12px;gap:8px}
+  .brand .sub{display:none}
+  .brand h1{font-size:17px}
+  .tbtn{padding:6px 8px;font-size:12px}
+  .content-head h2{font-size:22px}
+  .filters{margin-left:0}
+  .note-grid{grid-template-columns:minmax(0,1fr)}
+  .note-actions{opacity:1}
+  .sheet{padding:16px}
+}
+@media (hover:none){
+  .note-actions{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none !important;transition:none !important}
+}
+</style>
+</head>
+<body>
+
+<!-- SECTION: topbar -->
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true"></div>
+    <h1>NanoNote 增强台</h1>
+    <span class="sub">local plugin</span>
+  </div>
+  <div class="top-actions">
+    <button class="tbtn" id="btnUndo" title="撤回一步 (Ctrl+Z)">撤回</button>
+    <button class="tbtn" id="btnRedo" title="重做一步 (Ctrl+Shift+Z)">重做</button>
+    <button class="tbtn" id="btnClip" title="查看系统剪贴板">剪贴板</button>
+    <button class="tbtn" id="btnHelp" title="连接设置">连接</button>
+    <button class="tbtn" id="btnTheme" title="切换深浅色">夜间</button>
+    <button class="status" id="status" title="点击查看连接设置"><i></i><span id="statusText">连接中</span></button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="layout">
+
+    <!-- SECTION: sidebar -->
+    <aside class="sidebar">
+      <div class="search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+        <input id="searchInput" type="search" placeholder="搜索全部便签" autocomplete="off" spellcheck="false" aria-label="搜索全部便签">
+        <button class="clear" id="searchClear" hidden title="清空搜索">×</button>
+      </div>
+
+      <div class="side-head">
+        <span>便签栏</span>
+        <button class="add-board" id="btnAddBoard" title="新建便签栏" aria-label="新建便签栏">+</button>
+      </div>
+
+      <div class="board-list" id="boardList"></div>
+
+      <form class="new-board" id="newBoardForm" hidden>
+        <input id="newBoardName" type="text" placeholder="便签栏名称，回车创建" maxlength="40" autocomplete="off">
+      </form>
+
+      <nav class="side-nav">
+        <button data-nav="archive">归档<b id="cntArchive">0</b></button>
+        <button data-nav="trash">垃圾站<b id="cntTrash">0</b></button>
+      </nav>
+
+      <div class="side-foot">
+        <div><kbd>/</kbd> 搜索 · <kbd>N</kbd> 新建</div>
+        <div><kbd>Ctrl</kbd>+<kbd>Z</kbd> 撤回</div>
+      </div>
+    </aside>
+
+    <!-- SECTION: content -->
+    <section class="content">
+      <button class="back-btn" id="backBtn" type="button">← 返回便签</button>
+
+      <div class="content-head">
+        <div style="min-width:0">
+          <h2 id="boardTitle">便签</h2>
+          <p class="sub" id="boardSub"></p>
+        </div>
+        <div class="filters" id="filters">
+          <button data-filter="all" class="active">全部</button>
+          <button data-filter="open">未完成</button>
+          <button data-filter="done">已完成</button>
+        </div>
+      </div>
+
+      <div class="banner" id="banner" hidden>
+        <span id="bannerText">无法连接 NanoNote 本地接口。</span>
+        <button id="bannerHelp" type="button">查看解决办法</button>
+        <button id="bannerRetry" type="button">重试</button>
+      </div>
+
+      <div class="composer" id="composer">
+        <textarea id="composerText" rows="2" placeholder="记一条便签… 支持多行，Ctrl + Enter 保存" aria-label="新建便签"></textarea>
+        <div class="composer-bar">
+          <span class="hint" id="composerHint">Ctrl + Enter 添加</span>
+          <button class="btn" id="btnAdd" type="button">添加便签</button>
+        </div>
+      </div>
+
+      <div class="note-grid" id="noteGrid"></div>
+      <div class="archive-grid" id="archiveGrid" hidden></div>
+
+      <div class="empty" id="emptyState" hidden>
+        <strong id="emptyTitle">这里还没有便签</strong>
+        <span id="emptyText">在上面写点什么，Ctrl + Enter 就能存下来。</span>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- SECTION: modal detail -->
+<div class="modal" id="modalDetail" hidden>
+  <div class="modal-backdrop" data-close="modalDetail"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <header>
+      <h2 id="detailTitle">便签详情</h2>
+      <button class="x" data-close="modalDetail" aria-label="关闭">×</button>
+    </header>
+    <label class="field">
+      <span>正文</span>
+      <textarea id="detailText" rows="6"></textarea>
+    </label>
+    <label class="field">
+      <span>标签（逗号分隔，保存在 meta.tags，界面不展示于 NanoNote）</span>
+      <input id="detailTags" type="text" placeholder="工作, 待办, 灵感" autocomplete="off">
+    </label>
+    <p class="muted small" id="detailInfo"></p>
+    <footer>
+      <button class="btn danger" id="detailDelete" type="button">移入垃圾站</button>
+      <div class="spacer"></div>
+      <button class="btn ghost" data-close="modalDetail" type="button">取消</button>
+      <button class="btn" id="detailSave" type="button">保存</button>
+    </footer>
+  </div>
+</div>
+
+<!-- SECTION: modal confirm -->
+<div class="modal" id="modalConfirm" hidden>
+  <div class="modal-backdrop" data-close="modalConfirm"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <header>
+      <h2 id="confirmTitle">确认操作</h2>
+      <button class="x" data-close="modalConfirm" aria-label="关闭">×</button>
+    </header>
+    <p class="prose" id="confirmText"></p>
+    <footer>
+      <div class="spacer"></div>
+      <button class="btn ghost" id="confirmCancel" type="button">取消</button>
+      <button class="btn" id="confirmOk" type="button">确定</button>
+    </footer>
+  </div>
+</div>
+
+<!-- SECTION: modal clipboard -->
+<div class="modal" id="modalClip" hidden>
+  <div class="modal-backdrop" data-close="modalClip"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="clipTitle">
+    <header>
+      <h2 id="clipTitle">系统剪贴板</h2>
+      <button class="x" data-close="modalClip" aria-label="关闭">×</button>
+    </header>
+    <div class="field">
+      <span>当前内容（可直接编辑后写回）</span>
+      <textarea id="clipText" rows="7" placeholder="剪贴板是空的"></textarea>
+    </div>
+    <footer>
+      <button class="btn ghost" id="clipWrite" type="button">写回剪贴板</button>
+      <div class="spacer"></div>
+      <button class="btn" id="clipToNote" type="button">存为新便签</button>
+    </footer>
+  </div>
+</div>
+
+<!-- SECTION: modal help -->
+<div class="modal" id="modalHelp" hidden>
+  <div class="modal-backdrop" data-close="modalHelp"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <header>
+      <h2 id="helpTitle">连接与安装</h2>
+      <button class="x" data-close="modalHelp" aria-label="关闭">×</button>
+    </header>
+
+    <div class="field">
+      <span>接口地址</span>
+      <div class="row">
+        <input class="grow" id="baseInput" type="text" spellcheck="false" placeholder="http://127.0.0.1:7719">
+        <button class="btn tiny" id="baseTest" type="button">测试并保存</button>
+      </div>
+      <p class="muted small" id="baseHint">默认连接 http://127.0.0.1:7719。若页面由本地代理提供，可留空表示同源。</p>
+    </div>
+
+    <div class="hr"></div>
+
+    <div class="prose">
+      <p><strong>注册成 NanoNote 里的按钮</strong>：页面通过 http 打开时，可以直接把自己的地址注册进去，之后在「API」页顶部点按钮即可回到这里。</p>
+    </div>
+    <div class="row">
+      <button class="btn ghost" id="btnRegister" type="button">注册到 NanoNote</button>
+      <span class="muted small" id="registerHint"></span>
+    </div>
+
+    <div class="hr"></div>
+
+    <div class="prose">
+      <p><strong>打不开数据？多半是浏览器跨域限制。</strong>NanoNote 只监听 127.0.0.1，且页面若不是同一个源，浏览器会拦下请求。两种办法：</p>
+      <ol>
+        <li>让 NanoNote 放行跨域（若它有该选项）；</li>
+        <li>用下面的小代理：它同时提供本页面并把 <code>/api</code> 转发给 7719，等于同源，最稳。</li>
+      </ol>
+      <p class="small muted">用法：把本文件和 <code>nanonote-proxy.py</code> 放同一目录，运行 <code>python3 nanonote-proxy.py</code>，再打开 <code>http://127.0.0.1:8787/NanoNote增强台.html</code>。此时接口地址留空即可。</p>
+    </div>
+
+    <div class="row">
+      <button class="btn ghost tiny" id="btnCopyProxy" type="button">复制代理脚本</button>
+      <span class="muted small" id="copyProxyHint"></span>
+    </div>
+    <div class="code-box"><pre id="proxyCode"></pre></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- SECTION: templates -->
+<template id="tpl-board">
+  <div class="board-item" role="button" tabindex="0">
+    <span class="dot" aria-hidden="true"></span>
+    <span class="name"></span>
+    <span class="count"></span>
+  </div>
+</template>
+
+<template id="tpl-note">
+  <article class="note">
+    <div class="note-top">
+      <button class="note-check" type="button" aria-checked="false" aria-label="切换完成状态"></button>
+      <div class="note-actions">
+        <button type="button" data-act="meta">标签</button>
+        <button type="button" data-act="copy">复制</button>
+        <button type="button" data-act="archive">归档</button>
+        <button type="button" data-act="trash">删除</button>
+      </div>
+    </div>
+    <div class="note-main">
+      <p class="note-text"></p>
+      <textarea class="note-edit" hidden aria-label="编辑便签"></textarea>
+      <div class="note-meta"></div>
+    </div>
+  </article>
+</template>
+
+<template id="tpl-archive">
+  <div class="archive-item">
+    <p class="t"></p>
+    <div class="acts"></div>
+  </div>
+</template>
+
+<script type="text/plain" id="proxyScript">import http.server, socketserver, urllib.request, urllib.error, os
+
+UPSTREAM = "http://127.0.0.1:7719"
+PORT = 8787
+ROOT = os.path.dirname(os.path.abspath(__file__))
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=ROOT, **kwargs)
+
+    def _proxy(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else None
+        req = urllib.request.Request(UPSTREAM + self.path, data=body, method=self.command)
+        ctype = self.headers.get("Content-Type")
+        if ctype:
+            req.add_header("Content-Type", ctype)
+        try:
+            resp = urllib.request.urlopen(req, timeout=30)
+            data = resp.read()
+            self.send_response(resp.status)
+            self.send_header("Content-Type", resp.headers.get("Content-Type", "application/json"))
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except urllib.error.HTTPError as err:
+            data = err.read()
+            self.send_response(err.code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except Exception:
+            payload = b'{"ok":false,"error":"proxy: cannot reach NanoNote"}'
+            self.send_response(502)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    def do_GET(self):
+        if self.path.startswith("/api/"):
+            return self._proxy()
+        return super().do_GET()
+
+    def do_POST(self):
+        if self.path.startswith("/api/"):
+            return self._proxy()
+        self.send_error(404)
+
+    do_PATCH = do_POST
+    do_DELETE = do_POST
+    do_PUT = do_POST
+
+    def log_message(self, *args):
+        pass
+
+print("NanoNote 代理已启动: http://127.0.0.1:%d/" % PORT)
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+with socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler) as httpd:
+    httpd.serve_forever()
+</script>
+
+<script>
+/* SECTION: app */
+(function () {
+  'use strict';
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var ui = {
+    base: '',
+    state: null,
+    boardId: null,
+    view: 'notes',
+    filter: 'all',
+    query: '',
+    results: null,
+    live: false,
+    editingId: null,
+    pendingRefresh: false,
+    detailId: null,
+    loading: false,
+    lastHash: '',
+    sse: null,
+    timer: null,
+    searchTimer: null
+  };
+
+  var DEFAULT_BASE = 'http://127.0.0.1:7719';
+  var REFRESH_EVENTS = {
+    'note:add': 1, 'note:update': 1, 'note:remove': 1, 'note:archive': 1, 'note:trash': 1,
+    'board:add': 1, 'board:rename': 1, 'board:remove': 1, 'clip:stash': 1
+  };
+
+  /* SECTION: utils */
+  function enc(s) { return encodeURIComponent(String(s)); }
+
+  function toast(msg, isErr) {
+    var root = $('#toasts');
+    var el = document.createElement('div');
+    el.className = 'toast' + (isErr ? ' err' : '');
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(function () {
+      el.style.transition = 'opacity .2s';
+      el.style.opacity = '0';
+      setTimeout(function () { el.remove(); }, 220);
+    }, isErr ? 3600 : 2000);
+  }
+
+  function setStatus(ok, text) {
+    var el = $('#status');
+    el.classList.toggle('on', !!ok);
+    el.classList.toggle('off', !ok);
+    $('#statusText').textContent = text || (ok ? '已连接' : '未连接');
+  }
+
+  function showBanner(msg) {
+    $('#bannerText').textContent = msg || '无法连接 NanoNote 本地接口。';
+    $('#banner').hidden = false;
+  }
+
+  function hideBanner() { $('#banner').hidden = true; }
+
+  /* SECTION: api */
+  function apiPath(p) { return ui.base + p; }
+
+  function request(path, options) {
+    var opts = options || {};
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 9000);
+    var init = {
+      method: opts.method || 'GET',
+      signal: ctrl.signal,
+      cache: 'no-store',
+      headers: {}
+    };
+    if (opts.body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    return fetch(apiPath(path), init).then(function (res) {
+      return res.text().then(function (txt) {
+        var json = null;
+        try { json = txt ? JSON.parse(txt) : null; } catch (e) { json = null; }
+        if (!res.ok || !json || json.ok === false) {
+          var msg = (json && json.error) || ('HTTP ' + res.status);
+          throw new Error(msg);
+        }
+        return json.data;
+      });
+    }).finally(function () { clearTimeout(timer); });
+  }
+
+  function ping(base, timeout) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, timeout || 1500);
+    return fetch(base + '/api/meta', { signal: ctrl.signal, cache: 'no-store' })
+      .then(function (res) { return res.ok; })
+      .catch(function () { return false; })
+      .finally(function () { clearTimeout(timer); });
+  }
+
+  function resolveBase() {
+    var qs = new URLSearchParams(location.search);
+    if (qs.has('base')) {
+      var v = (qs.get('base') || '').replace(/\/+$/, '');
+      localStorage.setItem('nn.base', v);
+      return Promise.resolve(v);
+    }
+    var saved = localStorage.getItem('nn.base');
+    if (saved !== null) return Promise.resolve(saved);
+
+    var cands = [];
+    if (location.protocol === 'http:' || location.protocol === 'https:') cands.push('');
+    cands.push(DEFAULT_BASE);
+
+    var i = 0;
+    function next() {
+      if (i >= cands.length) {
+        localStorage.setItem('nn.base', DEFAULT_BASE);
+        return DEFAULT_BASE;
+      }
+      var c = cands[i++];
+      return ping(c, 1400).then(function (ok) { return ok ? c : next(); });
+    }
+    return next().then(function (base) {
+      if (base !== DEFAULT_BASE) localStorage.setItem('nn.base', base);
+      return base;
+    });
+  }
+
+  /* SECTION: state */
+  function loadState(silent) {
+    if (ui.loading) return Promise.resolve();
+    ui.loading = true;
+    return request('/api/state').then(function (st) {
+      ui.loading = false;
+      setStatus(true, ui.live ? '实时同步' : '已连接');
+      hideBanner();
+      ui.state = st || { boards: [], archive: [], trash: [] };
+      if (!ui.state.boards) ui.state.boards = [];
+      if (!ui.state.archive) ui.state.archive = [];
+      if (!ui.state.trash) ui.state.trash = [];
+
+      var exists = ui.state.boards.some(function (b) { return b.id === ui.boardId; });
+      if (!exists) {
+        ui.boardId = ui.state.activeId || (ui.state.boards[0] && ui.state.boards[0].id) || null;
+      }
+
+      var hash = JSON.stringify(ui.state);
+      if (hash === ui.lastHash && !silent) { render(); return; }
+      ui.lastHash = hash;
+
+      if (ui.editingId) { ui.pendingRefresh = true; return; }
+      render();
+    }).catch(function (err) {
+      ui.loading = false;
+      setStatus(false, '未连接');
+      if (!silent) {
+        showBanner('无法连接 NanoNote 本地接口：' + (err && err.message ? err.message : '网络错误'));
+        render();
+      }
+    });
+  }
+
+  function scheduleRefresh() {
+    if (ui.timer) clearTimeout(ui.timer);
+    ui.timer = setTimeout(function () { loadState(true); }, 320);
+  }
+
+  /* SECTION: live */
+  function connectLive() {
+    if (ui.sse) { try { ui.sse.close(); } catch (e) {} ui.sse = null; }
+    if (typeof EventSource === 'undefined') return;
+    var es;
+    try { es = new EventSource(apiPath('/api/watch')); } catch (e) { return; }
+    ui.sse = es;
+    es.onopen = function () {
+      ui.live = true;
+      setStatus(true, '实时同步');
+    };
+    es.onmessage = function (ev) {
+      var data = null;
+      try { data = JSON.parse(ev.data); } catch (e) { return; }
+      if (!data || !data.type) return;
+      if (REFRESH_EVENTS[data.type] || data.type === 'app:ready') scheduleRefresh();
+    };
+    es.onerror = function () {
+      ui.live = false;
+      try { es.close(); } catch (e) {}
+      ui.sse = null;
+      setStatus(true, '轮询同步');
+      setTimeout(connectLive, 6000);
+    };
+  }
+
+  /* SECTION: render */
+  function currentBoard() {
+    if (!ui.state) return null;
+    for (var i = 0; i < ui.state.boards.length; i++) {
+      if (ui.state.boards[i].id === ui.boardId) return ui.state.boards[i];
+    }
+    return null;
+  }
+
+  function render() {
+    if (!ui.state) return;
+    renderBoards();
+    renderHeader();
+    if (ui.view === 'notes') {
+      renderNotes();
+    } else {
+      renderArchive(ui.view);
+    }
+    $('#cntArchive').textContent = ui.state.archive.length;
+    $('#cntTrash').textContent = ui.state.trash.length;
+  }
+
+  function renderBoards() {
+    var list = $('#boardList');
+    list.textContent = '';
+    ui.state.boards.forEach(function (b) {
+      var node = $('#tpl-board').content.firstElementChild.cloneNode(true);
+      node.dataset.id = b.id;
+      node.setAttribute('aria-label', b.name || '未命名便签栏');
+      node.classList.toggle('active', b.id === ui.boardId && ui.view === 'notes');
+      var name = $('.name', node);
+      name.textContent = b.name || '未命名便签栏';
+      name.title = b.name || '';
+      var total = b.notes ? b.notes.length : 0;
+      var open = (b.notes || []).filter(function (n) { return !n.checked; }).length;
+      $('.count', node).textContent = total ? (open + '/' + total) : '0';
+      list.appendChild(node);
+    });
+    if (!ui.state.boards.length) {
+      var tip = document.createElement('p');
+      tip.className = 'muted small';
+      tip.style.padding = '6px 10px';
+      tip.textContent = '还没有便签栏，先建一个。';
+      list.appendChild(tip);
+    }
+  }
+
+  function visibleItems() {
+    if (ui.query) {
+      var arr = ui.results || [];
+      return arr.map(function (r) {
+        return { note: r.note || r, board: r.board || null };
+      }).filter(function (it) { return it.note; });
+    }
+    var b = currentBoard();
+    if (!b) return [];
+    return (b.notes || []).map(function (n) { return { note: n, board: b }; });
+  }
+
+  function filteredItems() {
+    var items = visibleItems();
+    if (ui.filter === 'open') {
+      items = items.filter(function (it) { return !it.note.checked; });
+    } else if (ui.filter === 'done') {
+      items = items.filter(function (it) { return !!it.note.checked; });
+    }
+    return items;
+  }
+
+  function renderHeader() {
+    var title = $('#boardTitle');
+    var sub = $('#boardSub');
+    var back = $('#backBtn');
+    var filters = $('#filters');
+    var composer = $('#composer');
+
+    if (ui.view === 'archive') {
+      back.style.display = 'inline-flex';
+      title.textContent = '归档';
+      sub.textContent = '已归档的便签，可随时恢复到当前便签栏。';
+      filters.hidden = true;
+      composer.hidden = true;
+      return;
+    }
+    if (ui.view === 'trash') {
+      back.style.display = 'inline-flex';
+      title.textContent = '垃圾站';
+      sub.textContent = '删除的便签先放这里，彻底删除后不可恢复。';
+      filters.hidden = true;
+      composer.hidden = true;
+      return;
+    }
+
+    back.style.display = 'none';
+    filters.hidden = false;
+    composer.hidden = false;
+
+    if (ui.query) {
+      title.textContent = '搜索结果';
+      sub.textContent = '“' + ui.query + '” · ' + filteredItems().length + ' 条';
+    } else {
+      var b = currentBoard();
+      title.textContent = b ? (b.name || '未命名便签栏') : '便签';
+      if (b) {
+        var total = (b.notes || []).length;
+        var open = (b.notes || []).filter(function (n) { return !n.checked; }).length;
+        sub.textContent = total ? (open + ' 条未完成 · 共 ' + total + ' 条') : '这个便签栏还是空的';
+      } else {
+        sub.textContent = '先在左侧选择一个便签栏';
+      }
+    }
+
+    $$('#filters button').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.filter === ui.filter);
+    });
+  }
+
+  function renderNotes() {
+    var grid = $('#noteGrid');
+    var archiveGrid = $('#archiveGrid');
+    var empty = $('#emptyState');
+    archiveGrid.hidden = true;
+    grid.hidden = false;
+    grid.textContent = '';
+
+    var items = filteredItems();
+
+    if (!items.length) {
+      empty.hidden = false;
+      if (ui.query) {
+        $('#emptyTitle').textContent = '没有匹配的便签';
+        $('#emptyText').textContent = '换个关键词，或者清空搜索看看。';
+      } else if (ui.filter !== 'all') {
+        $('#emptyTitle').textContent = ui.filter === 'open' ? '没有未完成的便签' : '还没有已完成的便签';
+        $('#emptyText').textContent = '切换筛选条件看看全部内容。';
+      } else if (!currentBoard()) {
+        $('#emptyTitle').textContent = '先建一个便签栏';
+        $('#emptyText').textContent = '点左上角的 + 新建便签栏，然后开始记录。';
+      } else {
+        $('#emptyTitle').textContent = '这里还没有便签';
+        $('#emptyText').textContent = '在上面写点什么，Ctrl + Enter 就能存下来。';
+      }
+      return;
+    }
+
+    empty.hidden = true;
+    items.forEach(function (item) {
+      grid.appendChild(buildNote(item));
+    });
+  }
+
+  function buildNote(item) {
+    var n = item.note;
+    var node = $('#tpl-note').content.firstElementChild.cloneNode(true);
+    node.dataset.id = n.id;
+    node.dataset.board = item.board ? item.board.id : '';
+    node.classList.toggle('done', !!n.checked);
+
+    var check = $('.note-check', node);
+    check.setAttribute('aria-checked', n.checked ? 'true' : 'false');
+    check.setAttribute('aria-label', n.checked ? '标记为未完成' : '标记为已完成');
+
+    var text = $('.note-text', node);
+    if (n.text) {
+      text.textContent = n.text;
+    } else {
+      text.textContent = '（空便签）';
+      text.classList.add('is-empty');
+    }
+
+    var meta = $('.note-meta', node);
+    var tags = (n.meta && Array.isArray(n.meta.tags)) ? n.meta.tags : [];
+    tags.slice(0, 4).forEach(function (t) {
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.textContent = String(t);
+      meta.appendChild(chip);
+    });
+    if (n.meta && n.meta.source) {
+      var s = document.createElement('span');
+      s.className = 'chip plain';
+      s.textContent = String(n.meta.source);
+      meta.appendChild(s);
+    }
+    if (ui.query && item.board) {
+      var bc = document.createElement('span');
+      bc.className = 'chip board';
+      bc.textContent = item.board.name || '便签栏';
+      meta.appendChild(bc);
+    }
+    if (!meta.children.length) meta.hidden = true;
+
+    return node;
+  }
+
+  function renderArchive(kind) {
+    var grid = $('#noteGrid');
+    var archiveGrid = $('#archiveGrid');
+    var empty = $('#emptyState');
+    var list = kind === 'archive' ? ui.state.archive : ui.state.trash;
+
+    grid.hidden = true;
+    grid.textContent = '';
+    archiveGrid.hidden = false;
+    archiveGrid.textContent = '';
+
+    if (!list.length) {
+      empty.hidden = false;
+      $('#emptyTitle').textContent = kind === 'archive' ? '归档是空的' : '垃圾站是空的';
+      $('#emptyText').textContent = kind === 'archive'
+        ? '用不到的便签可以先归档，随时能回来。'
+        : '删掉的便签会先落在这里，彻底删除前都能恢复。';
+      return;
+    }
+    empty.hidden = true;
+
+    list.forEach(function (raw) {
+      var n = raw && raw.note ? raw.note : raw;
+      if (!n) return;
+      var node = $('#tpl-archive').content.firstElementChild.cloneNode(true);
+      node.dataset.id = n.id;
+      var t = $('.t', node);
+      if (n.text) {
+        t.textContent = n.text;
+      } else {
+        t.textContent = '（空便签）';
+        t.classList.add('empty');
+      }
+      var acts = $('.acts', node);
+      var restore = document.createElement('button');
+      restore.type = 'button';
+      restore.dataset.act = 'restore';
+      restore.textContent = '恢复';
+      acts.appendChild(restore);
+
+      if (kind === 'trash') {
+        var hard = document.createElement('button');
+        hard.type = 'button';
+        hard.dataset.act = 'hard';
+        hard.textContent = '彻底删除';
+        acts.appendChild(hard);
+      } else {
+        var toTrash = document.createElement('button');
+        toTrash.type = 'button';
+        toTrash.dataset.act = 'trash';
+        toTrash.textContent = '移入垃圾站';
+        acts.appendChild(toTrash);
+      }
+      archiveGrid.appendChild(node);
+    });
+  }
+
+  /* SECTION: note actions */
+  function findNote(id) {
+    if (!ui.state) return null;
+    var boards = ui.state.boards || [];
+    for (var i = 0; i < boards.length; i++) {
+      var notes = boards[i].notes || [];
+      for (var j = 0; j < notes.length; j++) {
+        if (notes[j].id === id) return notes[j];
+      }
+    }
+    return null;
+  }
+
+  function toggleCheck(id) {
+    var n = findNote(id);
+    if (!n) return;
+    request('/api/notes/' + enc(id), { method: 'PATCH', body: { checked: !n.checked } })
+      .then(function () { return loadState(true); })
+      .catch(function (e) { toast('操作失败：' + e.message, true); });
+  }
+
+  function saveText(id, value) {
+    return request('/api/notes/' + enc(id), { method: 'PATCH', body: { text: value } })
+      .then(function () {
+        ui.editingId = null;
+        return loadState(true);
+      })
+      .catch(function (e) {
+        toast('保存失败：' + e.message, true);
+        ui.editingId = null;
+      });
+  }
+
+  function archiveNote(id) {
+    request('/api/notes/' + enc(id) + '?mode=archive', { method: 'DELETE' })
+      .then(function () { toast('已归档'); loadState(true); })
+      .catch(function (e) { toast('归档失败：' + e.message, true); });
+  }
+
+  function trashNote(id) {
+    request('/api/notes/' + enc(id), { method: 'DELETE' })
+      .then(function () { toast('已移入垃圾站'); loadState(true); })
+      .catch(function (e) { toast('删除失败：' + e.message, true); });
+  }
+
+  function hardDelete(id) {
+    return request('/api/notes/' + enc(id) + '?mode=hard', { method: 'DELETE' })
+      .then(function () { toast('已彻底删除'); return loadState(true); })
+      .catch(function (e) { toast('删除失败：' + e.message, true); });
+  }
+
+  function restoreNote(id) {
+    request('/api/notes/' + enc(id) + '/restore', { method: 'POST' })
+      .then(function () { toast('已恢复'); loadState(true); })
+      .catch(function (e) { toast('恢复失败：' + e.message, true); });
+  }
+
+  function copyNote(id) {
+    request('/api/notes/' + enc(id) + '/copy', { method: 'POST' })
+      .then(function () { toast('已复制到系统剪贴板'); })
+      .catch(function (e) { toast('复制失败：' + e.message, true); });
+  }
+
+  function addNote() {
+    var ta = $('#composerText');
+    var text = ta.value.replace(/\s+$/, '');
+    if (!text.trim()) {
+      toast('先写点什么吧', true);
+      ta.focus();
+      return;
+    }
+    var body = { text: text };
+    if (ui.boardId) body.board = ui.boardId;
+    $('#btnAdd').disabled = true;
+    request('/api/notes', { method: 'POST', body: body })
+      .then(function () {
+        ta.value = '';
+        ta.style.height = 'auto';
+        toast('已添加');
+        return loadState(true);
+      })
+      .catch(function (e) { toast('添加失败：' + e.message, true); })
+      .finally(function () { $('#btnAdd').disabled = false; });
+  }
+
+  /* SECTION: inline edit */
+  function startEdit(card) {
+    var id = card.dataset.id;
+    if (ui.editingId && ui.editingId !== id) {
+      var prev = $('.note[data-id="' + cssEscape(ui.editingId) + '"]', $('#noteGrid'));
+      if (prev) {
+        $('.note-text', prev).hidden = false;
+        $('.note-edit', prev).hidden = true;
+      }
+      ui.editingId = null;
+    }
+    ui.editingId = id;
+    var n = findNote(id);
+    var text = $('.note-text', card);
+    var edit = $('.note-edit', card);
+    edit.value = n ? n.text || '' : '';
+    text.hidden = true;
+    edit.hidden = false;
+    edit.style.height = 'auto';
+    edit.style.height = Math.max(80, edit.scrollHeight) + 'px';
+    edit.focus();
+    edit.setSelectionRange(edit.value.length, edit.value.length);
+  }
+
+  function cancelEdit(card) {
+    ui.editingId = null;
+    $('.note-text', card).hidden = false;
+    $('.note-edit', card).hidden = true;
+    if (ui.pendingRefresh) {
+      ui.pendingRefresh = false;
+      loadState(true);
+    } else {
+      render();
+    }
+  }
+
+  function cssEscape(s) {
+    if (window.CSS && CSS.escape) return CSS.escape(s);
+    return String(s).replace(/["\\]/g, '\\$&');
+  }
+
+  /* SECTION: modals */
+  function openModal(id) {
+    var el = $('#' + id);
+    el.hidden = false;
+    document.body.style.overflow = 'hidden';
+    var focusable = el.querySelector('textarea, input, button');
+    if (focusable) setTimeout(function () { focusable.focus(); }, 40);
+  }
+
+  function closeModal(id) {
+    var el = $('#' + id);
+    el.hidden = true;
+    if (!$$('.modal').some(function (m) { return !m.hidden; })) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  var confirmResolve = null;
+
+  function askConfirm(title, message, okText) {
+    $('#confirmTitle').textContent = title || '确认操作';
+    $('#confirmText').textContent = message || '';
+    $('#confirmOk').textContent = okText || '确定';
+    $('#confirmOk').className = 'btn' + (okText === '彻底删除' || okText === '移入垃圾站' ? ' danger' : '');
+    openModal('modalConfirm');
+    return new Promise(function (resolve) { confirmResolve = resolve; });
+  }
+
+  function settleConfirm(value) {
+    closeModal('modalConfirm');
+    if (confirmResolve) {
+      confirmResolve(value);
+      confirmResolve = null;
+    }
+  }
+
+  function openDetail(note) {
+    if (!note) return;
+    ui.detailId = note.id;
+    $('#detailText').value = note.text || '';
+    var tags = (note.meta && Array.isArray(note.meta.tags)) ? note.meta.tags : [];
+    $('#detailTags').value = tags.join(', ');
+    var bits = ['ID：' + note.id];
+    if (note.checked) bits.push('已完成');
+    if (note.meta && note.meta.source) bits.push('来源：' + note.meta.source);
+    $('#detailInfo').textContent = bits.join(' · ');
+    openModal('modalDetail');
+  }
+
+  function saveDetail() {
+    var id = ui.detailId;
+    if (!id) return;
+    var text = $('#detailText').value;
+    var raw = $('#detailTags').value || '';
+    var tags = raw.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    $('#detailSave').disabled = true;
+    request('/api/notes/' + enc(id), { method: 'PATCH', body: { text: text, meta: { tags: tags.length ? tags : null } } })
+      .then(function () {
+        closeModal('modalDetail');
+        toast('已保存');
+        return loadState(true);
+      })
+      .catch(function (e) { toast('保存失败：' + e.message, true); })
+      .finally(function () { $('#detailSave').disabled = false; });
+  }
+
+  /* SECTION: clipboard */
+  function openClipboard() {
+    openModal('modalClip');
+    $('#clipText').value = '';
+    request('/api/clipboard').then(function (data) {
+      var text = '';
+      if (typeof data === 'string') text = data;
+      else if (data && typeof data.text === 'string') text = data.text;
+      else if (data && typeof data.content === 'string') text = data.content;
+      $('#clipText').value = text;
+    }).catch(function (e) {
+      toast('读取剪贴板失败：' + e.message, true);
+    });
+  }
+
+  /* SECTION: boards */
+  function createBoard(name) {
+    var body = {};
+    if (name) body.name = name;
+    request('/api/boards', { method: 'POST', body: body })
+      .then(function (b) {
+        toast('便签栏已创建');
+        if (b && b.id) ui.boardId = b.id;
+        ui.view = 'notes';
+        return loadState(true);
+      })
+      .catch(function (e) { toast('创建失败：' + e.message, true); });
+  }
+
+  function renameBoard(id, name) {
+    if (!name || !name.trim()) return Promise.resolve();
+    return request('/api/boards/' + enc(id), { method: 'PATCH', body: { name: name.trim() } })
+      .then(function () { toast('已重命名'); return loadState(true); })
+      .catch(function (e) { toast('重命名失败：' + e.message, true); });
+  }
+
+  function startRename(item) {
+    if (item.querySelector('input')) return;
+    var id = item.dataset.id;
+    var nameEl = $('.name', item);
+    var old = nameEl.textContent;
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.value = old;
+    input.maxLength = 40;
+    input.setAttribute('aria-label', '重命名便签栏');
+    nameEl.hidden = true;
+    item.appendChild(input);
+    input.focus();
+    input.select();
+
+    var done = false;
+    function commit(save) {
+      if (done) return;
+      done = true;
+      var val = input.value.trim();
+      input.remove();
+      nameEl.hidden = false;
+      if (save && val && val !== old) renameBoard(id, val);
+    }
+    input.addEventListener('blur', function () { commit(true); });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); commit(true); }
+      if (ev.key === 'Escape') { ev.preventDefault(); commit(false); }
+    });
+    input.addEventListener('click', function (ev) { ev.stopPropagation(); });
+  }
+
+  /* SECTION: help */
+  function openHelp() {
+    var saved = localStorage.getItem('nn.base');
+    $('#baseInput').value = saved === null ? DEFAULT_BASE : saved;
+    $('#registerHint').textContent = '';
+    var canRegister = location.protocol === 'http:' || location.protocol === 'https:';
+    $('#btnRegister').disabled = !canRegister;
+    if (!canRegister) $('#registerHint').textContent = '需通过 http 地址打开本页后才能注册';
+    $('#proxyCode').textContent = $('#proxyScript').textContent.trim();
+    openModal('modalHelp');
+  }
+
+  function registerPlugin() {
+    request('/api/plugins', { method: 'POST', body: { name: 'NanoNote 增强台', url: location.href } })
+      .then(function () {
+        $('#registerHint').textContent = '已注册，去 NanoNote 的「API」页看看';
+        toast('已注册到 NanoNote');
+      })
+      .catch(function (e) { $('#registerHint').textContent = '注册失败：' + e.message; });
+  }
+
+  /* SECTION: events */
+  function bind() {
+    $('#searchInput').addEventListener('input', function (ev) {
+      var q = ev.target.value.trim();
+      $('#searchClear').hidden = !q;
+      ui.query = q;
+      if (!q) {
+        ui.results = null;
+        render();
+        return;
+      }
+      if (ui.searchTimer) clearTimeout(ui.searchTimer);
+      ui.searchTimer = setTimeout(function () {
+        request('/api/search?q=' + enc(q)).then(function (data) {
+          if (ui.query !== q) return;
+          ui.results = Array.isArray(data) ? data : [];
+          render();
+        }).catch(function (e) {
+          toast('搜索失败：' + e.message, true);
+        });
+      }, 220);
+    });
+
+    $('#searchClear').addEventListener('click', function () {
+      var input = $('#searchInput');
+      input.value = '';
+      ui.query = '';
+      ui.results = null;
+      $('#searchClear').hidden = true;
+      input.focus();
+      render();
+    });
+
+    $('#boardList').addEventListener('click', function (ev) {
+      var item = ev.target.closest('.board-item');
+      if (!item || ev.target.tagName === 'INPUT') return;
+      ui.boardId = item.dataset.id;
+      ui.view = 'notes';
+      render();
+    });
+
+    $('#boardList').addEventListener('dblclick', function (ev) {
+      var item = ev.target.closest('.board-item');
+      if (!item) return;
+      startRename(item);
+    });
+
+    $('#boardList').addEventListener('keydown', function (ev) {
+      var item = ev.target.closest('.board-item');
+      if (!item) return;
+      if (ev.target.tagName === 'INPUT') return;
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        ui.boardId = item.dataset.id;
+        ui.view = 'notes';
+        render();
+      }
+      if (ev.key === 'F2') {
+        ev.preventDefault();
+        startRename(item);
+      }
+    });
+
+    $('#btnAddBoard').addEventListener('click', function () {
+      var form = $('#newBoardForm');
+      form.hidden = !form.hidden;
+      if (!form.hidden) $('#newBoardName').focus();
+    });
+
+    $('#newBoardForm').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var name = $('#newBoardName').value.trim();
+      $('#newBoardName').value = '';
+      $('#newBoardForm').hidden = true;
+      createBoard(name);
+    });
+
+    $('#newBoardName').addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        $('#newBoardForm').hidden = true;
+      }
+    });
+
+    $$('.side-nav button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var view = btn.dataset.nav;
+        ui.view = ui.view === view ? 'notes' : view;
+        render();
+      });
+    });
+
+    $('#backBtn').addEventListener('click', function () {
+      ui.view = 'notes';
+      render();
+    });
+
+    $('#filters').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-filter]');
+      if (!btn) return;
+      ui.filter = btn.dataset.filter;
+      render();
+    });
+
+    $('#btnAdd').addEventListener('click', addNote);
+
+    var ta = $('#composerText');
+    ta.addEventListener('keydown', function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+        ev.preventDefault();
+        addNote();
+      }
+    });
+    ta.addEventListener('input', function () {
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(260, Math.max(48, ta.scrollHeight)) + 'px';
+    });
+
+    $('#noteGrid').addEventListener('click', function (ev) {
+      var card = ev.target.closest('.note');
+      if (!card) return;
+      var id = card.dataset.id;
+
+      if (ev.target.closest('.note-check')) {
+        toggleCheck(id);
+        return;
+      }
+      var act = ev.target.closest('[data-act]');
+      if (act) {
+        var a = act.dataset.act;
+        if (a === 'meta') openDetail(findNote(id));
+        else if (a === 'copy') copyNote(id);
+        else if (a === 'archive') archiveNote(id);
+        else if (a === 'trash') {
+          askConfirm('移入垃圾站？', '便签会进入垃圾站，之后仍可恢复。', '移入垃圾站').then(function (ok) {
+            if (ok) trashNote(id);
+          });
+        }
+        return;
+      }
+
+      if (ev.target.closest('.note-text')) {
+        if (ui.editingId === id) return;
+        startEdit(card);
+      }
+    });
+
+    $('#noteGrid').addEventListener('keydown', function (ev) {
+      var edit = ev.target.closest('.note-edit');
+      if (!edit) return;
+      var card = edit.closest('.note');
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+        ev.preventDefault();
+        saveText(card.dataset.id, edit.value);
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        cancelEdit(card);
+      }
+    });
+
+    $('#noteGrid').addEventListener('focusout', function (ev) {
+      var edit = ev.target.closest('.note-edit');
+      if (!edit) return;
+      var card = edit.closest('.note');
+      if (!card || ui.editingId !== card.dataset.id) return;
+      var value = edit.value;
+      var original = findNote(card.dataset.id);
+      if (original && (original.text || '') === value) {
+        cancelEdit(card);
+        return;
+      }
+      saveText(card.dataset.id, value);
+    });
+
+    $('#archiveGrid').addEventListener('click', function (ev) {
+      var item = ev.target.closest('.archive-item');
+      var btn = ev.target.closest('[data-act]');
+      if (!item || !btn) return;
+      var id = item.dataset.id;
+      var act = btn.dataset.act;
+      if (act === 'restore') restoreNote(id);
+      if (act === 'trash') {
+        askConfirm('移入垃圾站？', '便签会进入垃圾站，之后仍可恢复。', '移入垃圾站').then(function (ok) {
+          if (ok) trashNote(id);
+        });
+      }
+      if (act === 'hard') {
+        askConfirm('彻底删除？', '这条便签将从垃圾站永久移除，无法恢复。', '彻底删除').then(function (ok) {
+          if (ok) hardDelete(id);
+        });
+      }
+    });
+
+    $('#btnUndo').addEventListener('click', function () {
+      request('/api/undo', { method: 'POST' })
+        .then(function () { toast('已撤回'); return loadState(true); })
+        .catch(function (e) { toast('没有可撤回的操作：' + e.message, true); });
+    });
+
+    $('#btnRedo').addEventListener('click', function () {
+      request('/api/redo', { method: 'POST' })
+        .then(function () { toast('已重做'); return loadState(true); })
+        .catch(function (e) { toast('没有可重做的操作：' + e.message, true); });
+    });
+
+    $('#btnClip').addEventListener('click', openClipboard);
+    $('#btnHelp').addEventListener('click', openHelp);
+    $('#status').addEventListener('click', openHelp);
+
+    $('#clipWrite').addEventListener('click', function () {
+      request('/api/clipboard', { method: 'POST', body: { text: $('#clipText').value } })
+        .then(function () { toast('已写回剪贴板'); })
+        .catch(function (e) { toast('写入失败：' + e.message, true); });
+    });
+
+    $('#clipToNote').addEventListener('click', function () {
+      var text = $('#clipText').value;
+      if (!text.trim()) { toast('剪贴板是空的', true); return; }
+      var body = { text: text };
+      if (ui.boardId) body.board = ui.boardId;
+      request('/api/notes', { method: 'POST', body: body })
+        .then(function () { closeModal('modalClip'); toast('已存为新便签'); return loadState(true); })
+        .catch(function (e) { toast('保存失败：' + e.message, true); });
+    });
+
+    $('#detailSave').addEventListener('click', saveDetail);
+    $('#detailDelete').addEventListener('click', function () {
+      var id = ui.detailId;
+      if (!id) return;
+      closeModal('modalDetail');
+      askConfirm('移入垃圾站？', '便签会进入垃圾站，之后仍可恢复。', '移入垃圾站').then(function (ok) {
+        if (ok) trashNote(id);
+      });
+    });
+
+    $('#confirmOk').addEventListener('click', function () { settleConfirm(true); });
+    $('#confirmCancel').addEventListener('click', function () { settleConfirm(false); });
+
+    $('#baseTest').addEventListener('click', function () {
+      var v = $('#baseInput').value.trim().replace(/\/+$/, '');
+      localStorage.setItem('nn.base', v);
+      ui.base = v;
+      $('#baseHint').textContent = '正在测试…';
+      ping(v, 2500).then(function (ok) {
+        if (ok) {
+          $('#baseHint').textContent = '连接成功，已保存。';
+          closeModal('modalHelp');
+          loadState();
+          connectLive();
+        } else {
+          $('#baseHint').textContent = '连不上这个地址，请确认 NanoNote 正在运行。';
+        }
+      });
+    });
+
+    $('#btnRegister').addEventListener('click', registerPlugin);
+
+    $('#btnCopyProxy').addEventListener('click', function () {
+      var code = $('#proxyScript').textContent.trim();
+      var hint = $('#copyProxyHint');
+      copyText(code).then(function () { hint.textContent = '已复制'; })
+        .catch(function () { hint.textContent = '复制失败，请手动选中复制'; });
+    });
+
+    $('#btnTheme').addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme');
+      var next = cur === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem('nn.theme', next);
+      $('#btnTheme').textContent = next === 'dark' ? '日间' : '夜间';
+    });
+
+    $('#bannerRetry').addEventListener('click', function () { loadState(); });
+    $('#bannerHelp').addEventListener('click', openHelp);
+
+    document.addEventListener('click', function (ev) {
+      var c = ev.target.closest('[data-close]');
+      if (c) {
+        var id = c.dataset.close;
+        if (id === 'modalConfirm') settleConfirm(false);
+        else closeModal(id);
+      }
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        var open = $$('.modal').filter(function (m) { return !m.hidden; });
+        if (open.length) {
+          var top = open[open.length - 1];
+          if (top.id === 'modalConfirm') settleConfirm(false);
+          else closeModal(top.id);
+          return;
+        }
+      }
+
+      var tag = (ev.target.tagName || '').toLowerCase();
+      var typing = tag === 'input' || tag === 'textarea' || ev.target.isContentEditable;
+
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !typing) {
+        ev.preventDefault();
+        (ev.shiftKey ? $('#btnRedo') : $('#btnUndo')).click();
+        return;
+      }
+
+      if (typing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+      if (ev.key === '/') {
+        ev.preventDefault();
+        $('#searchInput').focus();
+      } else if (ev.key.toLowerCase() === 'n') {
+        ev.preventDefault();
+        if (ui.view !== 'notes') { ui.view = 'notes'; render(); }
+        $('#composerText').focus();
+      }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') loadState(true);
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        if (document.execCommand('copy')) resolve();
+        else reject(new Error('copy failed'));
+      } catch (e) { reject(e); }
+      ta.remove();
+    });
+  }
+
+  /* SECTION: boot */
+  function boot() {
+    var theme = localStorage.getItem('nn.theme');
+    if (!theme && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'dark';
+    if (!theme) theme = 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    $('#btnTheme').textContent = theme === 'dark' ? '日间' : '夜间';
+
+    bind();
+    setStatus(false, '连接中');
+
+    resolveBase().then(function (base) {
+      ui.base = base;
+      return loadState();
+    }).then(function () {
+      connectLive();
+      setInterval(function () {
+        if (!ui.live && document.visibilityState === 'visible') loadState(true);
+      }, 5000);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>

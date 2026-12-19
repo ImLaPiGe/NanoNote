@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="nanonote-size" content="1000x660">
+<title>压制工坊</title>
+<link rel="stylesheet" href="tool.css">
+</head>
+<body>
+<div class="app">
+
+  <!-- ① 目录 -->
+  <div class="opts">
+    <span class="opt wide">
+      <label>源目录</label>
+      <input id="src" spellcheck="false" placeholder="放 mkv 的目录，递归扫描（例：D:\某番剧）">
+      <button id="btnSrc" class="mini">浏览</button>
+    </span>
+    <span class="opt wide">
+      <label>输出目录</label>
+      <input id="out" spellcheck="false" placeholder="留空 = 源目录\_MP4">
+      <button id="btnOut" class="mini">浏览</button>
+    </span>
+    <span class="opt">
+      <label>剧名</label>
+      <input id="name" spellcheck="false" placeholder="只影响日志显示" style="width:170px">
+    </span>
+  </div>
+
+  <!-- ② 参数 + 动作 -->
+  <div class="opts">
+    <span class="opt wide">
+      <label>压制脚本</label>
+      <input id="script" spellcheck="false" placeholder="auto_encode_watcher.py 的绝对路径">
+      <button id="btnScript" class="mini">浏览</button>
+    </span>
+    <span class="opt">
+      <label>CQ</label>
+      <input id="cq" type="number" min="14" max="32" step="1" value="20">
+    </span>
+    <span class="opt">
+      <label>线程</label>
+      <input id="threads" type="number" min="1" max="32" step="1" value="8">
+    </span>
+    <span class="opt check">
+      <input type="checkbox" id="nvdec" checked><label for="nvdec">NVDEC 硬解</label>
+    </span>
+    <span class="opt check">
+      <input type="checkbox" id="autoscroll" checked><label for="autoscroll">日志跟随</label>
+    </span>
+  </div>
+
+  <div class="bar">
+    <span id="pill" class="pill idle">未启动</span>
+    <span id="stat" class="stat">选好目录点「干跑清单」</span>
+    <span class="grow"></span>
+    <span id="cnt" class="cnt"></span>
+    <div class="bar2"><i id="prog"></i></div>
+  </div>
+
+  <div class="toolbar">
+    <button id="btnSave" class="mini">保存配置</button>
+    <button id="btnList" class="mini">干跑清单</button>
+    <button id="btnScan" class="mini">字幕体检</button>
+    <button id="btnStart" class="primary">启动守护</button>
+    <button id="btnStop" class="mini danger" disabled>停止</button>
+    <button id="btnVerify" class="mini">验收</button>
+    <button id="btnOpen" class="mini">打开输出目录</button>
+    <span class="grow"></span>
+    <span class="hint">720p · H.264 · CQ20 · 烧硬字幕</span>
+  </div>
+
+  <div id="warnbar" class="warnbar" hidden></div>
+
+  <div class="listhead">
+    <span class="stat" id="listhead">清单</span>
+    <span class="grow"></span>
+    <button id="btnClear" class="mini">清空日志</button>
+  </div>
+
+  <div class="list" id="items"><div class="empty">还没有清单。选好源目录后点「干跑清单」，先看看会压哪些、输出到哪。</div></div>
+
+  <div class="logwrap">
+    <div class="logbar"><span>日志</span><span class="grow"></span><span id="logpath" class="dim"></span></div>
+    <div class="log" id="log"></div>
+  </div>
+
+</div>
+
+<!-- 字幕预览 -->
+<div class="modal" id="modal" hidden>
+  <div class="mbox">
+    <div class="mhead">
+      <span id="mtitle" class="mtitle"></span>
+      <span class="grow"></span>
+      <button id="mclose" class="mini">关闭</button>
+    </div>
+    <div class="mbar">
+      <input id="mtime" value="00:01:00" size="9" spellcheck="false">
+      <button id="mgo" class="mini">跳到这一刻</button>
+      <button id="mnext" class="mini" title="按字幕里的对白时间往后跳">下一句对白</button>
+      <span id="mwhere" class="dim"></span>
+    </div>
+    <div class="mmsg" id="mmsg"></div>
+    <div class="mview"><img id="mimg" alt="预览"></div>
+    <div class="mfoot" id="mfoot"></div>
+  </div>
+</div>
+<script src="tool.js"></script>
+</body>
+</html>

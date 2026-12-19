@@ -1,0 +1,37 @@
+*{ box-sizing: border-box; }
+html, body{ height: 100%; }
+body{
+  margin: 0; display: flex; flex-direction: column;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 12.5px; color: #1b1b1b; background: #fff;
+  -webkit-user-select: none; user-select: none;
+}
+#bar{ flex: none; display: flex; align-items: center; gap: .375rem; padding: .5rem .75rem; border-bottom: 1px solid #eee; }
+.dot{ width: .375rem; height: .375rem; border-radius: 50%; background: #d8d8d8; flex: none; }
+.dot.on{ background: #12b878; box-shadow: 0 0 0 2px rgba(18,184,120,.16); }
+.dot.bad{ background: #d9480f; }
+.sum{ color: #4f4f4f; }
+.sp{ flex: 1; }
+.act{ border: 1px solid #e7e7e7; background: #fff; color: #4f4f4f; font: inherit; padding: .1875rem .5rem; border-radius: .3125rem; cursor: pointer; }
+.act:hover{ background: #f7f7f7; color: #111; }
+#view{ flex: 1; overflow-y: auto; padding: .25rem 0; }
+.empty{ flex: 1; display: none; align-items: center; justify-content: center; color: #b4b4b4; }
+.empty.show{ display: flex; }
+.item{ padding: .4375rem .75rem; border-bottom: 1px solid #f4f4f4; }
+.item:hover{ background: #fafafa; }
+.line1{ display: flex; align-items: baseline; gap: .375rem; }
+.name{ font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.who{ flex: none; color: #0b6b4a; background: #eaf8f1; border-radius: .1875rem; padding: 0 .25rem; font-size: 10.5px; }
+.who.me{ color: #b3261e; background: #fdecea; }
+.left{ margin-left: auto; flex: none; color: #9a9a9a; font-size: 10.5px; }
+.left.warn{ color: #d9480f; }
+.path{ margin-top: .125rem; color: #b4b4b4; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.q{ margin-top: .125rem; color: #b26a00; font-size: 10.5px; }
+.agent{ display: flex; align-items: center; gap: .375rem; padding: .375rem .75rem; border-bottom: 1px solid #f6f6f6; }
+.agent .n{ font-weight: 600; }
+.agent .caps{ color: #9a9a9a; font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent .st{ margin-left: auto; color: #6b6b6b; font-size: 10.5px; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rep{ padding: .4375rem .75rem; border-bottom: 1px solid #f4f4f4; }
+.rep .h{ color: #9a9a9a; font-size: 10.5px; }
+.rep .t{ margin-top: .125rem; white-space: pre-wrap; word-break: break-word; color: #333; -webkit-user-select: text; user-select: text; }
+.hint{ padding: .75rem; color: #9a9a9a; }

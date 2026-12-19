@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STM32 MCO 时钟求解器（多系列真实约束）</title>
+<style>
+/* SECTION: tokens */
+:root{
+  --bg:#0a1019; --panel:#111d2e; --panel2:#16253a; --line:#22344d;
+  --text:#e8f0fb; --muted:#8ea4c0; --accent:#38d6c4; --accent-dim:rgba(56,214,196,.12);
+  --good:#42d392; --warn:#f2b544; --bad:#f2685c; --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 600px at 85% -10%, rgba(56,214,196,.10), transparent 60%),
+             radial-gradient(900px 500px at 0% 0%, rgba(90,162,255,.08), transparent 55%), var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1240px;margin:0 auto;padding:26px 18px 64px}
+/* SECTION: header */
+.kicker{display:inline-block;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);
+  border:1px solid rgba(56,214,196,.35);background:var(--accent-dim);padding:4px 10px;border-radius:999px;margin-bottom:12px}
+h1{font-size:clamp(21px,3.6vw,30px);line-height:1.25;margin:0 0 8px;font-weight:650;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);max-width:900px;font-size:13.5px}
+/* SECTION: panel */
+.panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
+  border-radius:var(--radius);padding:18px;margin-bottom:16px}
+.panel h2{font-size:13px;margin:0 0 14px;color:var(--muted);font-weight:600;letter-spacing:.05em}
+/* SECTION: form */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:13px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:12px;color:var(--muted)}
+.field input,.field select{width:100%;min-width:0;background:#0a1522;border:1px solid var(--line);
+  color:var(--text);border-radius:9px;padding:10px 11px;font-size:16px;font-family:inherit;
+  font-variant-numeric:tabular-nums;outline:none}
+.field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+.check{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);min-height:44px}
+.check input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:15px}
+button{font-family:inherit;font-size:14px;border-radius:10px;border:1px solid var(--line);background:#16263b;
+  color:var(--text);padding:11px 18px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--accent);background:#1a2d45}
+button.primary{background:linear-gradient(180deg,#2ec8b6,#22a596);border-color:transparent;color:#04211d;font-weight:700}
+/* SECTION: constraint strip */
+.cons{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.cons span{font-size:11.5px;color:var(--muted);background:#0d1a29;border:1px solid var(--line);border-radius:7px;padding:4px 9px}
+.cons span b{color:var(--text);font-weight:600}
+.cons span.warnish{border-color:rgba(242,181,68,.4);color:var(--warn)}
+/* SECTION: hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;
+  background:linear-gradient(135deg,rgba(56,214,196,.10),rgba(90,162,255,.05) 55%,transparent);
+  border:1px solid rgba(56,214,196,.25);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+.hero-value{font-size:clamp(30px,6.2vw,48px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;color:#fff}
+.hero-value .u{font-size:.36em;color:var(--muted);margin-left:6px;font-weight:500}
+.hero-label{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.hero-sub{margin-top:6px;font-size:13px;color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.metric{background:rgba(10,21,34,.6);border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0}
+.metric span{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.metric strong{font-size:14px;font-variant-numeric:tabular-nums;word-break:break-word}
+/* SECTION: chips + verdict */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.chip{display:inline-flex;align-items:baseline;gap:6px;background:#0d1a29;border:1px solid var(--line);
+  border-radius:8px;padding:6px 10px;font-size:12px;color:var(--muted)}
+.chip b{font-size:14px;color:var(--accent);font-variant-numeric:tabular-nums;font-weight:650}
+.verdict{font-size:13px;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:#0d1a29}
+.verdict.ok{border-color:rgba(66,211,146,.35);color:var(--good);background:rgba(66,211,146,.07)}
+.verdict.warn{border-color:rgba(242,181,68,.35);color:var(--warn);background:rgba(242,181,68,.07)}
+.verdict.bad{border-color:rgba(242,104,92,.35);color:var(--bad);background:rgba(242,104,92,.07)}
+/* SECTION: table */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:960px;font-size:12.5px}
+thead th{position:sticky;top:0;background:#0f1c2c;color:var(--muted);font-weight:600;text-align:right;
+  padding:9px 9px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11.5px}
+thead th:first-child,tbody td:first-child{text-align:left}
+tbody td{padding:8px 9px;border-bottom:1px solid rgba(34,52,77,.55);text-align:right;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr.top{background:rgba(56,214,196,.08)}
+.rank{color:var(--muted)}
+.t-good{color:var(--good)} .t-warn{color:var(--warn)} .t-bad{color:var(--bad)} .t-flag{color:var(--warn)}
+.empty{padding:24px 12px;text-align:center;color:var(--muted);font-size:13px}
+/* SECTION: library table */
+.lib{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.lib table{min-width:1080px}
+.lib td{text-align:left;white-space:normal}
+.lib td b{color:var(--text)}
+.v-ok{color:var(--good)} .v-chk{color:var(--warn)}
+/* SECTION: notes */
+.notes{color:var(--muted);font-size:13px;line-height:1.75}
+.notes h3{color:var(--text);font-size:14px;margin:0 0 8px;font-weight:600}
+.notes code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#0a1522;
+  border:1px solid var(--line);border-radius:5px;padding:1px 5px;color:#bfe3ff}
+.notes ul{margin:8px 0 0;padding-left:20px}
+.notes li{margin:4px 0}
+.hint{font-size:12px;color:var(--muted);margin-top:10px}
+/* SECTION: clock tree */
+.tree-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#081120;padding:6px}
+svg.tree{display:block;width:100%;min-width:940px;height:auto}
+.tree rect{fill:#0e1b2c;stroke:#2a3f5c;stroke-width:1.2;rx:6;transition:fill .18s,stroke .18s}
+.tree rect.grp{fill:none;stroke:#22344d;stroke-dasharray:3 3}
+.tree rect.mux{fill:#132338;stroke:#2a3f5c}
+.tree rect.pin{fill:#0b1826;stroke:#2a3f5c}
+.tree text{font-family:inherit;fill:var(--muted);font-size:11px}
+.tree text.lane{fill:#5f7695;font-size:10.5px;letter-spacing:.12em}
+.tree text.ttl{fill:#c6d6ec;font-size:11.5px;font-weight:600}
+.tree text.val{fill:#e8f0fb;font-size:12px;font-variant-numeric:tabular-nums}
+.tree text.small{font-size:10px}
+.tree .edge{stroke:#2b405e;stroke-width:1.6;fill:none}
+.tree .on rect:not(.grp){stroke:var(--accent);fill:rgba(56,214,196,.16)}
+.tree .on rect.mux{fill:rgba(56,214,196,.26)}
+.tree .on rect.pin{fill:rgba(56,214,196,.20)}
+.tree .on text.val{fill:#ffffff}
+.tree .on text.ttl{fill:#d8fff8}
+.tree .on .edge{stroke:var(--accent);stroke-width:2.3}
+.tree .off{opacity:.34}
+.tree .na{opacity:.22}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+@media (max-width:820px){
+  .wrap{padding:18px 13px 52px}
+  .hero{grid-template-columns:1fr}
+  .toolbar button{flex:1 1 auto}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- SECTION: header -->
+<header>
+  <div class="kicker">Clock Tree Solver v3 · 多系列</div>
+  <h1>STM32 MCO 时钟求解器</h1>
+  <p>内置 F1 / F4 / F7 / L4 / L4+ / G0 / G4 / WB·WL / H5 / H7 各代的真实寄存器约束：PLL 参考输入范围、VCO 单档或 VCOL/VCOH 双档、DIVP 合法取值集合、MCO 预分频离散集合（含 F4 的 /6.33、/7.75 分数分频与 L4·G0·G4 的 2 的幂序列）、PLL 输出与 IO 频率上限，全部参与枚举与过滤。</p>
+</header>
+
+<!-- SECTION: config -->
+<section class="panel">
+  <h2>输入</h2>
+  <div class="grid">
+    <div class="field">
+      <label for="mcu">芯片档</label>
+      <select id="mcu"></select>
+    </div>
+    <div class="field">
+      <label for="pin">MCO 引脚</label>
+      <select id="pin">
+        <option value="2">MCO2</option>
+        <option value="1">MCO1</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="path">输出路径</label>
+      <select id="path">
+        <option value="pllp">经 PLL（DIVM/DIVN/DIVP）</option>
+        <option value="direct">源直通（仅 MCO 分频）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="src">PLL 输入源频率（MHz）</label>
+      <input id="src" type="number" value="12" step="0.0001" min="0.000001" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label for="ftarget">目标频率（MHz）</label>
+      <input id="ftarget" type="number" value="4.9152" step="0.0001" min="0.000001" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label>约束开关</label>
+      <label class="check"><input id="evenOnly" type="checkbox">仅接受 50% 占空比分频</label>
+    </div>
+    <div class="field">
+      <label>ADS1230 校验</label>
+      <label class="check"><input id="adsCheck" type="checkbox" checked>按 10SPS / ±1Hz 陷波判定</label>
+    </div>
+    <div class="field">
+      <label for="ahbdiv">AHB 分频（HPRE）</label>
+      <input id="ahbdiv" type="number" value="2" step="1" min="1" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="apbdiv">APB 分频（PPRE）</label>
+      <input id="apbdiv" type="number" value="2" step="1" min="1" inputmode="numeric">
+    </div>
+    <div class="field">
+      <label for="sysclk">SYSCLK（MHz，你的系统时钟）</label>
+      <input id="sysclk" type="number" value="240" step="0.001" min="0" inputmode="decimal">
+    </div>
+    <div class="field">
+      <label>自定义 VCO 范围（MHz）</label>
+      <div style="display:flex;gap:6px">
+        <input id="cvcoMin" type="number" value="192" step="1" inputmode="decimal" aria-label="VCO 下限">
+        <input id="cvcoMax" type="number" value="836" step="1" inputmode="decimal" aria-label="VCO 上限">
+      </div>
+    </div>
+  </div>
+  <div class="cons" id="consBox"></div>
+  <div class="toolbar">
+    <button class="primary" id="solveBtn">求解</button>
+    <button id="copyBtn">复制配置</button>
+  </div>
+  <div class="hint">“PLL 输入源频率”填进入 PLL 前的频率（HSE / HSI / CSI 标称值）；求解器会枚举 DIVM 把它压进该档允许的参考输入区间。</div>
+</section>
+
+<!-- SECTION: best -->
+<section class="panel">
+  <h2>最佳方案 <span id="cost" style="float:right;font-weight:400;letter-spacing:0"></span></h2>
+  <div class="hero">
+    <div>
+      <div class="hero-label">MCO 输出</div>
+      <div class="hero-value" id="bestOut">—<span class="u">MHz</span></div>
+      <div class="hero-sub" id="bestSub">等待求解</div>
+    </div>
+    <div class="metrics">
+      <div class="metric"><span>相对误差</span><strong id="bestErr">—</strong></div>
+      <div class="metric"><span>PLL 参考输入</span><strong id="bestRef">—</strong></div>
+      <div class="metric"><span>VCO / 档位</span><strong id="bestVco">—</strong></div>
+      <div class="metric"><span>占空比</span><strong id="bestDuty">—</strong></div>
+    </div>
+  </div>
+  <div class="chips" id="bestChips"></div>
+  <div class="verdict" id="verdict">—</div>
+</section>
+
+<!-- SECTION: clock tree -->
+<section class="panel">
+  <h2>时钟树 · 主时钟链与 MCO 支路</h2>
+  <div class="tree-wrap">
+    <svg class="tree" viewBox="0 0 1000 300" role="img" aria-label="主时钟链与 MCO 支路">
+      <text class="lane" x="14" y="24">主时钟链（你的系统时钟，不由本工具求解）</text>
+
+      <g id="a-hse"><rect x="14" y="36" width="112" height="46"/>
+        <text class="lbl" x="24" y="54">HSE 源</text>
+        <text class="val" id="ta-hse" x="24" y="74">—</text></g>
+
+      <g id="a-pll1"><rect x="160" y="36" width="104" height="46"/>
+        <text class="lbl" x="170" y="54">PLL1</text>
+        <text class="val" id="ta-pll1" x="170" y="74">—</text></g>
+
+      <g id="a-sysclk"><rect x="300" y="36" width="118" height="46"/>
+        <text class="lbl" x="310" y="54">SYSCLK</text>
+        <text class="val" id="ta-sysclk" x="310" y="74">—</text></g>
+
+      <g id="a-bus"><rect x="454" y="36" width="186" height="46"/>
+        <text class="lbl" x="464" y="54">HCLK / PCLK</text>
+        <text class="val" id="ta-bus" x="464" y="74">—</text></g>
+
+      <path class="edge" d="M126,59 H160"/>
+      <path class="edge" d="M264,59 H300"/>
+      <path class="edge" d="M418,59 H454"/>
+
+      <path class="edge" id="tap-pll" d="M212,82 V168 H57 V196"/>
+      <path class="edge" id="tap-src" d="M70,82 V152 H535 V196"/>
+
+      <text class="lane" x="14" y="192">MCO 支路（本工具求解结果）</text>
+
+      <g id="b-src"><rect x="14" y="196" width="86" height="46"/>
+        <text class="lbl" x="22" y="214">PLL 源</text>
+        <text class="val" id="tb-src" x="22" y="234">—</text></g>
+
+      <g id="b-m"><rect x="116" y="196" width="64" height="46"/>
+        <text class="lbl" x="124" y="214">DIVM</text>
+        <text class="val" id="tb-m" x="124" y="234">—</text></g>
+
+      <g id="b-n"><rect x="196" y="196" width="64" height="46"/>
+        <text class="lbl" x="204" y="214">DIVN</text>
+        <text class="val" id="tb-n" x="204" y="234">—</text></g>
+
+      <g id="b-vco"><rect x="276" y="196" width="104" height="46"/>
+        <text class="lbl" x="284" y="214">VCO</text>
+        <text class="val" id="tb-vco" x="284" y="234">—</text></g>
+
+      <g id="b-p"><rect x="396" y="196" width="64" height="46"/>
+        <text class="lbl" x="404" y="214">DIVP</text>
+        <text class="val" id="tb-p" x="404" y="234">—</text></g>
+
+      <g id="b-mux"><rect x="476" y="196" width="118" height="46"/>
+        <text class="lbl" x="484" y="214">MCO mux</text>
+        <text class="val" id="tb-mux" x="484" y="234">—</text></g>
+
+      <g id="b-pre"><rect x="610" y="196" width="96" height="46"/>
+        <text class="lbl" x="618" y="214">MCOPRE</text>
+        <text class="val" id="tb-pre" x="618" y="234">—</text></g>
+
+      <g id="b-pin"><rect x="722" y="196" width="118" height="46"/>
+        <text class="lbl" x="730" y="214">MCO 引脚</text>
+        <text class="val" id="tb-out" x="730" y="234">—</text></g>
+
+      <g id="b-adc"><rect class="pin" x="856" y="196" width="128" height="46"/>
+        <text class="lbl" x="864" y="214">ADS1230</text>
+        <text class="val" id="tb-adc" x="864" y="234">—</text></g>
+
+      <path class="edge" d="M100,219 H116"/>
+      <path class="edge" d="M180,219 H196"/>
+      <path class="edge" d="M260,219 H276"/>
+      <path class="edge" d="M380,219 H396"/>
+      <path class="edge" d="M460,219 H476"/>
+      <path class="edge" d="M594,219 H610"/>
+      <path class="edge" d="M706,219 H722"/>
+      <path class="edge" d="M840,219 H856"/>
+    </svg>
+  </div>
+  <div class="legend">
+    <span><i style="background:rgba(56,214,196,.55)"></i>当前解的通路</span>
+    <span>上排是系统时钟主干：SYSCLK 由你填写，HCLK / PCLK 按 AHB、APB 分频换算</span>
+    <span>下排是 MCO 支路：DIVM / DIVN / VCO / DIVP 全部来自求解结果，与 SYSCLK 互不影响</span>
+    <span>选“源直通”时下排 PLL 参数留空，HSE 直接连到 MCO mux</span>
+  </div>
+</section>
+
+<!-- SECTION: table -->
+<section class="panel">
+  <h2>候选方案（误差升序，前 25 条）</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>DIVM</th><th>ref(MHz)</th><th>档位</th><th>DIVN</th><th>VCO(MHz)</th>
+          <th>DIVP</th><th>PLL 输出</th><th>MCO ÷</th><th>MCO 输出(MHz)</th><th>误差(ppm)</th><th>备注</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="empty" id="emptyState" hidden>没有满足该档全部真实约束的组合。</div>
+</section>
+
+<!-- SECTION: library -->
+<section class="panel">
+  <h2>各系列约束库（本页内置值一览）</h2>
+  <div class="lib">
+    <table>
+      <thead>
+        <tr>
+          <th>档</th><th>PLL ref</th><th>VCO</th><th>DIVM</th><th>DIVN</th><th>DIVP</th>
+          <th>MCO 分频集合</th><th>PLL 输出上限</th><th>依据</th><th>置信</th>
+        </tr>
+      </thead>
+      <tbody id="libRows"></tbody>
+    </table>
+  </div>
+  <div class="hint">置信标记：<span class="v-ok">已核实</span> = 直接取自参考手册原文或 ST 官方培训/社区答复；<span class="v-chk">需核对</span> = 来自设备树绑定或二手资料，正式打样前请对照该型号 RM/DS 再确认。</div>
+</section>
+
+<!-- SECTION: notes -->
+<section class="panel notes">
+  <h3>建模说明</h3>
+  <ul>
+    <li><b>F4 / F7（RM0090 原文）</b>：PLLM 2–63 且 VCO 输入必须 1–2 MHz（推荐 2 MHz 抑制抖动）；PLLN 50–432、VCO 100–432 MHz；PLLP 只能取 2/4/6/8；PLLQ 2–15。<b>MCO1 预分频是离散集合 1/2/3/4/5/6.33/7.75/16</b>，其中 6.33 与 7.75 是分数分频、占空比非 50%；MCO2 预分频为 1–16。MCO 输出不得超过 IO 上限（手册标注 100 MHz，SYSCLK 作源时按 50 MHz 保守处理）。</li>
+    <li><b>F1（F103 等）</b>：没有 DIVM/DIVN/DIVP 结构，只有倍频 ×2…×16 与 PLL 输出 ≤72 MHz；<b>MCO 没有预分频器</b>，选 PLL 作源时固定 2 分频，因此可选频率非常有限。</li>
+    <li><b>L4 / L4+ / L5（设备树绑定 + RM0351/RM0438）</b>：PLLM 1–8、PLLN 8–86、PLLQ/PLLR ∈ {2,4,6,8}、PLLP 为 7/17 或 PLLPDIV 2–31；PLL 输入 4–16 MHz；VCO 64–344 MHz；L4 输出 ≤80 MHz、L4+ / L5 ≤120 MHz。<b>MCO 预分频只有 2 的幂：1/2/4/8/16/32/64/128</b>。</li>
+    <li><b>G0 / G4 / WB / WL</b>：G0 为 M 1–8、N 8–86、P 2–32、Q/R 2–8、输入 2.66–16 MHz、输出 ≤64 MHz；G4 为 M 1–16、N 8–127、P 2–31、Q/R ∈{2,4,6,8}、VCO 64–344 MHz、输出 ≤170 MHz；WB 输出 ≤64 MHz、WL ≤62 MHz。MCO 预分频同样只有 2 的幂。</li>
+    <li><b>H5（RM0481 + ST 官方答复）</b>：M 1–63、N 4–512、P/Q/R 2–128；VCO 双档 192–836（输入 2–16 MHz）与 150–420（输入 1–2 MHz）；MCO 预分频 1–15，偶数分频才接近 50% 占空比。ST 培训材料另给出“分频前 PLL 输出最大 420 MHz”的口径，与 VCOH 836 并存，本页把两档都保留。</li>
+    <li><b>H7 系列（RM0433/RM0455/RM0477 + DS12110）</b>：M 1–63、N 4–512、P 2–128（PLL1 必须偶数，H723/H733 允许 1）、Q/R 1–128；VCO 双档同上；MCO 预分频 1–15。参考手册写 VCOH 上限 836、数据手册表 147 写 960（480 MHz SYSCLK 需要 VCO 960，社区确认实际可达），因此做成两档可切换。</li>
+    <li><b>U5 / L5+ 等新型号</b>：本版不内置未经手册核实的数值，请用“自定义”档按 RM0456 等手册的 PLL 特性表填写 VCO 范围，其余参数按页面提示调整。</li>
+  </ul>
+</section>
+
+</div>
+
+<!-- SECTION: row template -->
+<template id="rowTemplate">
+  <tr>
+    <td class="c-rank"></td><td class="c-m"></td><td class="c-ref"></td><td class="c-band"></td>
+    <td class="c-n"></td><td class="c-vco"></td><td class="c-p"></td><td class="c-pp"></td>
+    <td class="c-k"></td><td class="c-out"></td><td class="c-err"></td><td class="c-note"></td>
+  </tr>
+</template>
+
+<template id="libRowTemplate">
+  <tr>
+    <td class="l-name"></td><td class="l-ref"></td><td class="l-vco"></td><td class="l-m"></td>
+    <td class="l-n"></td><td class="l-p"></td><td class="l-div"></td><td class="l-out"></td>
+    <td class="l-src"></td><td class="l-conf"></td>
+  </tr>
+</template>
+
+<script>
+/* SECTION: profile library */
+var POW2 = [1,2,4,8,16,32,64,128];
+var SEQ15 = (function(){var a=[];for(var i=1;i<=15;i++)a.push(i);return a;})();
+var SEQ16 = (function(){var a=[];for(var i=1;i<=16;i++)a.push(i);return a;})();
+var P2468 = [2,4,6,8];
+
+function seq(a,b){var r=[];for(var i=a;i<=b;i++)r.push(i);return r;}
+
+var PROFILES = [
+  { id:'f103', group:'STM32F1', label:'F103 / F105 / F107',
+    refMin:1, refMax:25, bands:[{name:'PLL',lo:16,hi:72}],
+    mMin:1, mMax:1, nMin:2, nMax:16, pSet:[1], postDiv:2,
+    mcoDiv1:[1], mcoDiv2:[1], outMax:72, mcoMaxOut:50,
+    src:'RM0009：倍频 ×2…×16，输出 ≤72 MHz，MCO 无预分频（PLL 源固定 ÷2）', conf:'ok' },
+
+  { id:'f4', group:'STM32F4', label:'F405/407/417 · F427/437/439',
+    refMin:1, refMax:2, bands:[{name:'VCO',lo:100,hi:432}],
+    mMin:2, mMax:63, nMin:50, nMax:432, pSet:P2468, postDiv:1,
+    mcoDiv1:[1,2,3,4,5,6.33,7.75,16], mcoDiv2:SEQ16, outMax:180, mcoMaxOut:100,
+    src:'RM0090 原文：M 2–63 / VCO 输入 1–2 MHz / N 50–432 / P 2,4,6,8 / MCO1 含 6.33·7.75', conf:'ok' },
+
+  { id:'f411', group:'STM32F4', label:'F411 / F412 / F413 / F423',
+    refMin:1, refMax:2, bands:[{name:'VCO',lo:100,hi:432}],
+    mMin:2, mMax:63, nMin:50, nMax:432, pSet:P2468, postDiv:1,
+    mcoDiv1:[1,2,3,4,5,6.33,7.75,16], mcoDiv2:SEQ16, outMax:100, mcoMaxOut:100,
+    src:'RM0383/RM0402：结构同 F4，SYSCLK 上限 100/200 MHz', conf:'ok' },
+
+  { id:'f7', group:'STM32F7', label:'F746 / F767 / F750 / F756',
+    refMin:1, refMax:2, bands:[{name:'VCO',lo:100,hi:432}],
+    mMin:2, mMax:63, nMin:50, nMax:432, pSet:P2468, postDiv:1,
+    mcoDiv1:[1,2,3,4,5,6.33,7.75,16], mcoDiv2:SEQ16, outMax:216, mcoMaxOut:100,
+    src:'RM0385：同 F4 的 PLL 结构，另带 PLLR 2–15', conf:'ok' },
+
+  { id:'l4', group:'STM32L4', label:'L476 / L4x2 / L432 / L446',
+    refMin:4, refMax:16, bands:[{name:'VCO',lo:64,hi:344}],
+    mMin:1, mMax:8, nMin:8, nMax:86, pSet:[7,17], postDiv:1,
+    mcoDiv1:POW2, mcoDiv2:POW2, outMax:80, mcoMaxOut:80,
+    src:'RM0351 + L4 设备树绑定：M 1–8 / N 8–86 / P 7,17 / Q,R 2,4,6,8 / 输出 ≤80', conf:'chk' },
+
+  { id:'l4p', group:'STM32L4', label:'L45x / L46x / L496 / L4A6 / L5',
+    refMin:4, refMax:16, bands:[{name:'VCO',lo:64,hi:344}],
+    mMin:1, mMax:8, nMin:8, nMax:86, pSet:seq(2,31), postDiv:1,
+    mcoDiv1:POW2, mcoDiv2:POW2, outMax:120, mcoMaxOut:120,
+    src:'RM0438/RM0351：新增 PLLPDIV 2–31，输出 ≤120 MHz', conf:'chk' },
+
+  { id:'g0', group:'STM32G0', label:'G070 / G071 / G0B1 / G031',
+    refMin:2.66, refMax:16, bands:[{name:'VCO',lo:128,hi:344}],
+    mMin:1, mMax:8, nMin:8, nMax:86, pSet:seq(2,32), postDiv:1,
+    mcoDiv1:POW2, mcoDiv2:POW2, outMax:64, mcoMaxOut:64,
+    src:'RM0444 + G0 设备树绑定：M 1–8 / N 8–86 / P 2–32 / Q,R 2–8 / 输出 ≤64', conf:'chk' },
+
+  { id:'g4', group:'STM32G4', label:'G431 / G474 / G441',
+    refMin:2.66, refMax:16, bands:[{name:'VCO',lo:64,hi:344}],
+    mMin:1, mMax:16, nMin:8, nMax:127, pSet:seq(2,31), postDiv:1,
+    mcoDiv1:POW2, mcoDiv2:POW2, outMax:170, mcoMaxOut:170,
+    src:'RM0440 + NuttX 注释：M 1–16 / N 8–127 / P 2–31 / Q,R 2,4,6,8 / VCO 64–344 / ≤170', conf:'chk' },
+
+  { id:'wbwl', group:'STM32WB/WL', label:'WB55 / WB50 / WL55',
+    refMin:2.66, refMax:16, bands:[{name:'VCO',lo:64,hi:344}],
+    mMin:1, mMax:8, nMin:6, nMax:127, pSet:seq(2,32), postDiv:1,
+    mcoDiv1:POW2, mcoDiv2:POW2, outMax:64, mcoMaxOut:64,
+    src:'RM0454/RM0443 + 设备树绑定：N 6–127 / P 2–32 / Q,R 2–8 / WB ≤64、WL ≤62', conf:'chk' },
+
+  { id:'h5', group:'STM32H5', label:'H563 / H573 / H562',
+    refMin:1, refMax:16,
+    bands:[{name:'VCOL',lo:150,hi:420,refLo:1,refHi:2},{name:'VCOH',lo:192,hi:836,refLo:2,refHi:16}],
+    mMin:1, mMax:63, nMin:4, nMax:512, pSet:seq(2,128), pEven:true, postDiv:1,
+    mcoDiv1:SEQ15, mcoDiv2:SEQ15, outMax:420, mcoMaxOut:100,
+    src:'RM0481 + ST 官方答复：双 VCO 档 150–420 / 192–836；M 1–63 / N 4–512 / P 2–128', conf:'ok' },
+
+  { id:'h743', group:'STM32H7', label:'H743 / H750（VCOH 836）',
+    refMin:1, refMax:16,
+    bands:[{name:'VCOL',lo:150,hi:420,refLo:1,refHi:2},{name:'VCOH',lo:192,hi:836,refLo:2,refHi:16}],
+    mMin:1, mMax:63, nMin:4, nMax:512, pSet:seq(2,128), pEven:true, postDiv:1,
+    mcoDiv1:SEQ15, mcoDiv2:SEQ15, outMax:836, mcoMaxOut:100,
+    src:'RM0433 §8.5.5：VCOH 192–836 / VCOL 150–420；PLL1 的 P 必须偶数', conf:'ok' },
+
+  { id:'h743_960', group:'STM32H7', label:'H743 / H750（VCOH 960）',
+    refMin:1, refMax:16,
+    bands:[{name:'VCOL',lo:150,hi:420,refLo:1,refHi:2},{name:'VCOH',lo:192,hi:960,refLo:2,refHi:16}],
+    mMin:1, mMax:63, nMin:4, nMax:512, pSet:seq(2,128), pEven:true, postDiv:1,
+    mcoDiv1:SEQ15, mcoDiv2:SEQ15, outMax:960, mcoMaxOut:100,
+    src:'DS12110 表147 fvco_out 192–960；480 MHz SYSCLK 需要 VCO 960（与 RM 口径不一致）', conf:'ok' },
+
+  { id:'h723', group:'STM32H7', label:'H723 / H733 / H730',
+    refMin:1, refMax:16,
+    bands:[{name:'VCOL',lo:150,hi:420,refLo:1,refHi:2},{name:'VCOH',lo:192,hi:836,refLo:2,refHi:16}],
+    mMin:1, mMax:63, nMin:4, nMax:512, pSet:[1].concat(seq(1,64).map(function(x){return x*2;})), pEven:false, postDiv:1,
+    mcoDiv1:SEQ15, mcoDiv2:SEQ15, outMax:836, mcoMaxOut:100,
+    src:'RM0460：DIVP 允许 1（RM0433 对 PLL1 禁止奇数）', conf:'ok' },
+
+  { id:'h7rs', group:'STM32H7', label:'H7R / H7S（RM0477）',
+    refMin:1, refMax:16,
+    bands:[{name:'VCOL',lo:150,hi:420,refLo:1,refHi:2},{name:'VCOH',lo:192,hi:836,refLo:2,refHi:16}],
+    mMin:1, mMax:63, nMin:4, nMax:512, pSet:seq(2,128), pEven:true, postDiv:1,
+    mcoDiv1:SEQ15, mcoDiv2:SEQ15, outMax:836, mcoMaxOut:100,
+    src:'RM0477 §7.5.5：MCO 分频 1–15，偶数分频才接近 50% 占空比；MCO 不得超 IO 速率', conf:'ok' },
+
+  { id:'custom', group:'自定义', label:'自定义（按手册填写）',
+    refMin:1, refMax:16, bands:[{name:'VCO',lo:192,hi:836}],
+    mMin:1, mMax:63, nMin:4, nMax:512, pSet:seq(2,128), pEven:true, postDiv:1,
+    mcoDiv1:SEQ15, mcoDiv2:SEQ15, outMax:1000, mcoMaxOut:100,
+    src:'用户自定义，请在 RM 的 PLL 特性表核对 VCO / M / N / P / MCO 范围', conf:'chk' }
+];
+
+/* SECTION: dom helpers */
+var $ = function (id) { return document.getElementById(id); };
+var TOP_N = 25;
+var bestList = [];
+var excluded = 0;
+
+function readNum(id) { var v = parseFloat($(id).value); return isFinite(v) ? v : NaN; }
+function fmt(x, d) { return x.toFixed(d); }
+function signed(x, d) { return (x >= 0 ? '+' : '') + x.toFixed(d); }
+function errClass(ppm) {
+  var a = Math.abs(ppm);
+  if (a < 100) return 't-good';
+  if (a < 1000) return 't-warn';
+  return 't-bad';
+}
+function divText(d) { return (d % 1 === 0) ? String(d) : d.toFixed(2); }
+function isHalfDiv(d) { return d % 1 !== 0; }
+function dutyText(d) {
+  if (d === 1) return '50%';
+  if (isHalfDiv(d)) return '分数分频，非 50%';
+  if (d % 2 === 0) return '≈50%';
+  return '奇数分频，非 50%';
+}
+function isEvenDuty(d) { return d === 1 || (!isHalfDiv(d) && d % 2 === 0); }
+
+function currentProfile() {
+  var id = $('mcu').value;
+  var base = PROFILES[0];
+  for (var i = 0; i < PROFILES.length; i++) if (PROFILES[i].id === id) base = PROFILES[i];
+  if (base.id !== 'custom') return base;
+  /* 自定义档：用页面上的 VCO 上下限覆盖内置范围 */
+  var lo = readNum('cvcoMin'), hi = readNum('cvcoMax');
+  if (!(lo > 0) || !(hi > lo)) return base;
+  var c = {};
+  for (var k in base) c[k] = base[k];
+  c.bands = [{ name: 'VCO', lo: lo, hi: hi }];
+  c.outMax = hi;
+  return c;
+}
+function bandFor(p, ref) {
+  for (var i = 0; i < p.bands.length; i++) {
+    var b = p.bands[i];
+    if (b.refLo !== undefined && (ref < b.refLo || ref > b.refHi)) continue;
+    if (ref < 1e-9) continue;
+    return b;
+  }
+  if (p.bands.length === 1) {
+    var s = p.bands[0];
+    if (ref >= p.refMin && ref <= p.refMax) return s;
+  }
+  return null;
+}
+
+/* SECTION: constraint strip */
+function renderCons() {
+  var p = currentProfile();
+  var pin = $('pin').value === '1' ? 'mcoDiv1' : 'mcoDiv2';
+  var box = $('consBox');
+  box.textContent = '';
+  var vcoTxt = p.bands.map(function (b) { return b.name + ' ' + b.lo + '–' + b.hi; }).join(' / ');
+  var items = [
+    ['PLL ref', p.refMin + '–' + p.refMax + ' MHz'],
+    ['VCO', vcoTxt],
+    ['DIVM', p.mMin + '–' + p.mMax],
+    ['DIVN', p.nMin + '–' + p.nMax],
+    ['DIVP', p.pSet.length <= 6 ? p.pSet.join('/') : p.pSet[0] + '–' + p.pSet[p.pSet.length - 1] + (p.pEven ? ' 偶' : '')],
+    ['MCO ÷ (' + ($('pin').value === '1' ? 'MCO1' : 'MCO2') + ')', p[pin].map(divText).join(', ')],
+    ['PLL 输出 ≤', p.outMax + ' MHz'],
+    ['MCO ≤ IO', p.mcoMaxOut + ' MHz'],
+    ['依据', p.src]
+  ];
+  for (var i = 0; i < items.length; i++) {
+    var s = document.createElement('span');
+    if (i === 5 && p.id === 'f103') s.className = 'warnish';
+    var a = document.createElement('span'); a.textContent = items[i][0] + ' ';
+    var b = document.createElement('b'); b.textContent = items[i][1];
+    s.appendChild(a); s.appendChild(b);
+    box.appendChild(s);
+  }
+}
+
+/* SECTION: nearest divisors in a sorted set */
+function nearestDivs(divs, ideal) {
+  var lo = 0, hi = divs.length;
+  while (lo < hi) { var mid = (lo + hi) >> 1; if (divs[mid] < ideal) lo = mid + 1; else hi = mid; }
+  var out = [];
+  for (var i = Math.max(0, lo - 2); i < Math.min(divs.length, lo + 2); i++) out.push(divs[i]);
+  return out;
+}
+
+/* SECTION: solver */
+function solve() {
+  var p = currentProfile();
+  var srcF = readNum('src');
+  var target = readNum('ftarget');
+  var usePll = $('path').value === 'pllp';
+  var evenOnly = $('evenOnly').checked;
+  var pin = $('pin').value === '1' ? 'mcoDiv1' : 'mcoDiv2';
+  var divs = p[pin].slice();
+
+  if (!(srcF > 0) || !(target > 0)) { showEmpty('源频率或目标频率不合法。'); return; }
+
+  var t0 = performance.now();
+  bestList = [];
+  excluded = 0;
+  var kept = 0;
+
+  function consider(item) {
+    if (kept < TOP_N) {
+      var i = kept;
+      while (i > 0 && bestList[i - 1].err > item.err) { bestList[i] = bestList[i - 1]; i--; }
+      bestList[i] = item; kept++;
+    } else if (item.err < bestList[TOP_N - 1].err) {
+      var j = TOP_N - 1;
+      while (j > 0 && bestList[j - 1].err > item.err) { bestList[j] = bestList[j - 1]; j--; }
+      bestList[j] = item;
+    }
+  }
+
+  /* 直通路径：源频率 ÷ MCO 分频集合 */
+  for (var i = 0; i < divs.length; i++) {
+    var d = divs[i];
+    if (evenOnly && !isEvenDuty(d)) continue;
+    var out = srcF / d;
+    if (out > p.mcoMaxOut) { excluded++; continue; }
+    consider({ direct:true, m:1, ref:srcF, band:'—', n:0, vco:0, po:srcF, p:1, k:d,
+               out:out, err:Math.abs(out - target) });
+  }
+
+  /* PLL 路径 */
+  if (usePll) {
+    var seen = {};
+    for (var m = p.mMin; m <= p.mMax; m++) {
+      var ref = srcF / m;
+      if (ref < p.refMin || ref > p.refMax) continue;
+      var band = bandFor(p, ref);
+      if (!band) continue;
+      for (var n = p.nMin; n <= p.nMax; n++) {
+        var vco = ref * n;
+        if (vco < band.lo || vco > band.hi) continue;
+        var key = Math.round(vco * 1000);
+        if (seen[key]) continue;
+        seen[key] = 1;
+        for (var pi = 0; pi < p.pSet.length; pi++) {
+          var pv = p.pSet[pi];
+          if (p.pEven && pv % 2 === 1) continue;
+          var po = vco / pv / p.postDiv;
+          if (po > p.outMax) { excluded++; continue; }
+          var cand = nearestDivs(divs, po / target);
+          for (var ki = 0; ki < cand.length; ki++) {
+            var kd = cand[ki];
+            if (evenOnly && !isEvenDuty(kd)) continue;
+            var o = po / kd;
+            if (o > p.mcoMaxOut) { excluded++; continue; }
+            consider({ direct:false, m:m, ref:ref, band:band.name, n:n, vco:vco, p:pv, po:po,
+                       k:kd, out:o, err:Math.abs(o - target) });
+          }
+        }
+      }
+    }
+  }
+
+  $('cost').textContent = '耗时 ' + (performance.now() - t0).toFixed(0) + ' ms' +
+    (excluded ? '，过滤 ' + excluded + ' 个越界组合' : '');
+  render(target);
+}
+
+/* SECTION: render */
+function render(target) {
+  var tbody = $('rows');
+  tbody.textContent = '';
+  if (!bestList.length) { showEmpty('没有满足该档全部真实约束的组合：请检查源频率、目标频率，或改用其他档 / 自定义范围。'); return; }
+  $('emptyState').hidden = true;
+
+  var b = bestList[0];
+  var ppm = (b.out - target) / target * 1e6;
+
+  $('bestOut').textContent = fmt(b.out, 6);
+  $('bestOut').insertAdjacentHTML('beforeend', '<span class="u">MHz</span>');
+  $('bestSub').textContent = b.direct
+    ? '源直通，MCO ÷' + divText(b.k)
+    : 'ref ' + fmt(b.ref, 4) + ' × ' + b.n + ' → VCO ' + fmt(b.vco, 3) + ' ÷ ' + b.p + ' ÷ ' + divText(b.k);
+
+  var eCell = $('bestErr');
+  eCell.textContent = signed(ppm, 1) + ' ppm（' + signed(ppm / 1e4, 4) + '%）';
+  eCell.className = errClass(ppm);
+  $('bestRef').textContent = b.direct ? '不经 PLL' : fmt(b.ref, 4) + ' MHz';
+  $('bestVco').textContent = b.direct ? '—' : fmt(b.vco, 2) + ' MHz / ' + b.band;
+  $('bestDuty').textContent = dutyText(b.k);
+
+  var box = $('bestChips');
+  box.textContent = '';
+  var chips = b.direct
+    ? [['路径', '源直通'], ['MCO 分频', divText(b.k)], ['输出', fmt(b.out, 6)]]
+    : [['DIVM', b.m], ['DIVN', b.n], ['DIVP', b.p], ['MCO 分频', divText(b.k)], ['VCO', fmt(b.vco, 3)]];
+  for (var i = 0; i < chips.length; i++) {
+    var c = document.createElement('span'); c.className = 'chip';
+    var l = document.createElement('span'); l.textContent = chips[i][0];
+    var v = document.createElement('b'); v.textContent = chips[i][1];
+    c.appendChild(l); c.appendChild(v); box.appendChild(c);
+  }
+
+  var vd = $('verdict');
+  vd.className = 'verdict';
+  var msgs = [];
+  if (Math.abs(ppm) < 100) msgs.push('误差 ' + signed(ppm, 1) + ' ppm，优于 ±0.01%');
+  else if (Math.abs(ppm) < 1000) msgs.push('误差 ' + signed(ppm, 1) + ' ppm，满足 ±0.1% 口径');
+  else if (Math.abs(ppm) < 16000) msgs.push('误差 ' + signed(ppm, 1) + ' ppm，仍在 ±1.6% 可用范围内');
+  else msgs.push('误差 ' + signed(ppm, 1) + ' ppm，超出 ±1.6%，该档约束下无法逼近目标');
+
+  if ($('adsCheck').checked) {
+    var d50 = 50 * (b.out / 4.9152 - 1), d60 = 60 * (b.out / 4.9152 - 1);
+    if (Math.abs(d50) <= 1 && Math.abs(d60) <= 1) {
+      msgs.push('ADS1230 数据率 ' + fmt(10 * b.out / 4.9152, 4) + ' SPS，陷波偏移 ' + signed(d50, 3) + ' / ' + signed(d60, 3) + ' Hz 在 ±1Hz 内');
+    } else {
+      msgs.push('ADS1230 陷波偏移 50Hz ' + signed(d50, 2) + '、60Hz ' + signed(d60, 2) + ' Hz，超出 ±1Hz');
+    }
+  }
+  if (!isEvenDuty(b.k)) { msgs.push('注意占空比：' + dutyText(b.k)); vd.classList.add('warn'); }
+  else if (Math.abs(ppm) < 16000) vd.classList.add('ok');
+  else vd.classList.add('bad');
+  vd.textContent = msgs.join('；') + '。';
+
+  for (var r = 0; r < bestList.length; r++) tbody.appendChild(makeRow(bestList[r], r, target));
+  renderTree();
+}
+
+/* SECTION: clock tree */
+var TREE_A = ['a-hse','a-pll1','a-sysclk','a-bus'];
+var TREE_B = ['b-src','b-m','b-n','b-vco','b-p','b-mux','b-pre','b-pin','b-adc'];
+var TREE_TAPS = ['tap-pll','tap-src'];
+var TREE_VALS = ['ta-hse','ta-pll1','ta-sysclk','ta-bus','tb-src','tb-m','tb-n',
+                 'tb-vco','tb-p','tb-mux','tb-pre','tb-out','tb-adc'];
+var TREE_PLL_NODES = ['b-src','b-m','b-n','b-vco','b-p'];
+var TREE_PLL_VALS = ['tb-src','tb-m','tb-n','tb-vco','tb-p'];
+
+function treeTxt(id, txt) {
+  var e = $(id);
+  if (e) e.textContent = txt;
+}
+function treeBaseCls(el) {
+  var b = el.getAttribute('data-cls');
+  if (b === null) { b = el.getAttribute('class') || ''; el.setAttribute('data-cls', b); }
+  return b;
+}
+/* 用 setAttribute 而不是 classList：部分浏览器/WebView 的 SVG 元素不支持 classList */
+function treeOn(id, on) {
+  var e = $(id);
+  if (!e) return;
+  var b = treeBaseCls(e);
+  e.setAttribute('class', on ? (b ? b + ' on' : 'on') : b);
+}
+
+function renderTree() {
+  try {
+    var p = currentProfile();
+    var srcF = readNum('src');
+    var pin = $('pin').value;
+    var ahb = readNum('ahbdiv'); if (!(ahb >= 1)) ahb = 1;
+    var apb = readNum('apbdiv'); if (!(apb >= 1)) apb = 2;
+    var sys = readNum('sysclk'); if (!(sys > 0)) sys = 0;
+    var multi = (p.id.indexOf('h7') === 0 || p.id === 'h5');
+
+    var i;
+    for (i = 0; i < TREE_A.length; i++) treeOn(TREE_A[i], false);
+    for (i = 0; i < TREE_B.length; i++) treeOn(TREE_B[i], false);
+    for (i = 0; i < TREE_TAPS.length; i++) treeOn(TREE_TAPS[i], false);
+    for (i = 0; i < TREE_VALS.length; i++) treeTxt(TREE_VALS[i], '\u2014');
+
+    treeTxt('ta-hse', fmt(srcF, 4) + ' MHz');
+    if (sys > 0) {
+      treeOn('a-hse', true); treeOn('a-pll1', true);
+      treeOn('a-sysclk', true); treeOn('a-bus', true);
+      treeTxt('ta-pll1', fmt(sys, 3) + ' MHz');
+      treeTxt('ta-sysclk', fmt(sys, 3) + ' MHz');
+      treeTxt('ta-bus', fmt(sys / ahb, 3) + ' / ' + fmt(sys / ahb / apb, 3) + ' MHz');
+    }
+
+    if (!bestList.length) return;
+    var b = bestList[0];
+    var useMco1 = (pin === '1') || !multi;
+    var tapName = multi ? (useMco1 ? 'PLL1P' : 'PLL2P') : 'PLLCLK';
+
+    /* 先填数字，再做高亮 */
+    if (b.direct) {
+      treeTxt('tb-mux', (useMco1 ? 'MCO1' : 'MCO2') + ' \u2190 HSE 直通');
+    } else {
+      treeTxt('tb-src', multi ? (useMco1 ? 'PLL1P' : 'PLL2P') : 'PLL1');
+      treeTxt('tb-m', String(b.m));
+      treeTxt('tb-n', String(b.n));
+      treeTxt('tb-vco', fmt(b.vco, 3) + ' MHz');
+      treeTxt('tb-p', String(b.p));
+      treeTxt('tb-mux', (useMco1 ? 'MCO1' : 'MCO2') + ' \u2190 ' + tapName);
+    }
+    treeTxt('tb-pre', '\u00f7' + divText(b.k));
+    treeTxt('tb-out', fmt(b.out, 6) + ' MHz');
+    treeTxt('tb-adc', $('adsCheck').checked ? fmt(10 * b.out / 4.9152, 4) + ' SPS' : '\u2014');
+
+    for (i = 0; i < TREE_B.length; i++) {
+      if (b.direct && TREE_PLL_NODES.indexOf(TREE_B[i]) >= 0) continue;
+      treeOn(TREE_B[i], true);
+    }
+    treeOn(b.direct ? 'tap-src' : 'tap-pll', true);
+  } catch (err) {
+    var box = $('verdict');
+    if (box) {
+      box.className = 'verdict bad';
+      box.textContent = '\u65f6\u949f\u6811\u6e32\u67d3\u5f02\u5e38\uff1a' + err.message;
+    }
+  }
+}
+
+function makeRow(it, idx, target) {
+  var node = $('rowTemplate').content.cloneNode(true);
+  var ppm = (it.out - target) / target * 1e6;
+  node.querySelector('.c-rank').textContent = idx + 1;
+  node.querySelector('.c-m').textContent = it.direct ? '—' : it.m;
+  node.querySelector('.c-ref').textContent = it.direct ? '—' : fmt(it.ref, 4);
+  node.querySelector('.c-band').textContent = it.band;
+  node.querySelector('.c-n').textContent = it.direct ? '—' : it.n;
+  node.querySelector('.c-vco').textContent = it.direct ? '—' : fmt(it.vco, 3);
+  node.querySelector('.c-p').textContent = it.direct ? '—' : it.p;
+  node.querySelector('.c-pp').textContent = fmt(it.po, 4);
+  node.querySelector('.c-k').textContent = divText(it.k);
+  node.querySelector('.c-out').textContent = fmt(it.out, 6);
+  var ec = node.querySelector('.c-err');
+  ec.textContent = signed(ppm, 1);
+  ec.className = 'c-err ' + errClass(ppm);
+  var nc = node.querySelector('.c-note');
+  nc.textContent = isEvenDuty(it.k) ? '50%' : dutyText(it.k);
+  if (!isEvenDuty(it.k)) nc.className = 'c-note t-flag';
+  if (idx === 0) node.querySelector('tr').classList.add('top');
+  return node;
+}
+
+function showEmpty(msg) {
+  bestList = [];
+  $('rows').textContent = '';
+  var e = $('emptyState'); e.hidden = false; e.textContent = msg;
+  $('bestOut').textContent = '—';
+  $('bestSub').textContent = '未找到可用组合';
+  $('bestErr').textContent = '—'; $('bestErr').className = '';
+  $('bestRef').textContent = '—'; $('bestVco').textContent = '—'; $('bestDuty').textContent = '—';
+  $('bestChips').textContent = '';
+  var v = $('verdict'); v.className = 'verdict'; v.textContent = '—';
+  renderTree();
+}
+
+/* SECTION: library table */
+function renderLib() {
+  var tbody = $('libRows');
+  tbody.textContent = '';
+  for (var i = 0; i < PROFILES.length; i++) {
+    var p = PROFILES[i];
+    var node = $('libRowTemplate').content.cloneNode(true);
+    node.querySelector('.l-name').textContent = p.label;
+    node.querySelector('.l-ref').textContent = p.refMin + '–' + p.refMax + ' MHz';
+    node.querySelector('.l-vco').textContent = p.bands.map(function (b) { return b.name + ' ' + b.lo + '–' + b.hi; }).join(' / ');
+    node.querySelector('.l-m').textContent = p.mMin + '–' + p.mMax;
+    node.querySelector('.l-n').textContent = p.nMin + '–' + p.nMax;
+    node.querySelector('.l-p').textContent = p.pSet.length <= 6 ? p.pSet.join(', ') : p.pSet[0] + '–' + p.pSet[p.pSet.length - 1];
+    node.querySelector('.l-div').textContent = p.mcoDiv1.map(divText).join(', ');
+    node.querySelector('.l-out').textContent = p.outMax + ' MHz';
+    node.querySelector('.l-src').textContent = p.src;
+    var cf = node.querySelector('.l-conf');
+    cf.textContent = p.conf === 'ok' ? '已核实' : '需核对';
+    cf.className = 'l-conf ' + (p.conf === 'ok' ? 'v-ok' : 'v-chk');
+    tbody.appendChild(node);
+  }
+}
+
+/* SECTION: copy */
+function copyBest() {
+  if (!bestList.length) { setCopy('暂无结果'); return; }
+  var b = bestList[0];
+  var p = currentProfile();
+  var txt = b.direct
+    ? '[' + p.label + '] ' + ($('pin').value === '1' ? 'MCO1' : 'MCO2') + ' = 源直通 ÷' + divText(b.k) + ' → ' + fmt(b.out, 6) + ' MHz'
+    : '[' + p.label + '] DIVM=' + b.m + ', DIVN=' + b.n + ', DIVP=' + b.p + ', MCO÷' + divText(b.k) +
+      ' → ' + fmt(b.out, 6) + ' MHz (VCO ' + fmt(b.vco, 3) + ' MHz, ' + b.band + ')';
+  var done = function () { setCopy('已复制'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(done, function () { fallback(txt, done); });
+  } else fallback(txt, done);
+}
+function fallback(txt, done) {
+  var ta = document.createElement('textarea');
+  ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta); done();
+}
+function setCopy(label) {
+  var btn = $('copyBtn'), old = btn.getAttribute('data-old') || btn.textContent;
+  btn.setAttribute('data-old', old); btn.textContent = label;
+  setTimeout(function () { btn.textContent = old; }, 1400);
+}
+
+/* SECTION: boot */
+(function buildSelect() {
+  var sel = $('mcu');
+  var groups = {};
+  for (var i = 0; i < PROFILES.length; i++) {
+    var p = PROFILES[i];
+    if (!groups[p.group]) groups[p.group] = [];
+    groups[p.group].push(p);
+  }
+  Object.keys(groups).forEach(function (g) {
+    var og = document.createElement('optgroup');
+    og.label = g;
+    groups[g].forEach(function (p) {
+      var op = document.createElement('option');
+      op.value = p.id; op.textContent = p.label;
+      og.appendChild(op);
+    });
+    sel.appendChild(og);
+  });
+  sel.value = 'h743';
+})();
+
+$('solveBtn').addEventListener('click', solve);
+$('copyBtn').addEventListener('click', copyBest);
+['mcu','pin','path','evenOnly','adsCheck','cvcoMin','cvcoMax','ahbdiv','apbdiv','sysclk'].forEach(function (id) {
+  $(id).addEventListener('change', function () { renderCons(); solve(); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') solve();
+});
+renderLib();
+renderCons();
+solve();
+</script>
+</body>
+</html>

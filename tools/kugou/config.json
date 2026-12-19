@@ -1,0 +1,7 @@
+{
+  "id": "kugou",
+  "name": "酷狗",
+  "entry": "index.html",
+  "width": 780,
+  "silent": true
+}

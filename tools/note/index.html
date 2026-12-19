@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>备忘录</title>
+<link rel="stylesheet" href="tool.css">
+</head>
+<body>
+<div id="root">
+
+  <!-- 顶栏 -->
+  <div id="bar">
+    <button id="btn-side" class="btn ico" title="显示 / 隐藏左栏">☰</button>
+    <span class="brand">备忘录</span>
+    <div class="search">
+      <input id="q" type="search" placeholder="搜索便签正文 / 标签…" spellcheck="false" autocomplete="off">
+      <button id="btn-clear" class="clr" title="清空搜索" hidden>×</button>
+    </div>
+    <span class="sp"></span>
+    <button id="btn-new" class="btn primary" title="新建便签">＋ 新建</button>
+    <button id="btn-undo" class="btn ico" title="撤销 (Ctrl+Z)">↶</button>
+    <button id="btn-redo" class="btn ico" title="重做 (Ctrl+Shift+Z)">↷</button>
+    <button id="btn-import" class="btn">导入</button>
+    <button id="btn-export" class="btn">导出</button>
+  </div>
+
+  <!-- 三栏工作区 -->
+  <div id="main">
+
+    <!-- 左：栏 / 标签 / 状态 -->
+    <aside id="side">
+      <div class="sec">
+        <div class="sech">便签栏</div>
+        <div id="boards" class="list"></div>
+      </div>
+      <div class="sec">
+        <div class="sech">标签</div>
+        <div id="tags" class="list"></div>
+      </div>
+      <div class="sec">
+        <div class="sech">状态</div>
+        <div id="checks" class="list"></div>
+      </div>
+    </aside>
+
+    <!-- 中：便签列表 -->
+    <section id="list-wrap">
+      <div id="list-head">
+        <span id="list-count">—</span>
+        <span class="sp"></span>
+        <label class="mini"><input type="checkbox" id="chk-all"> 全选</label>
+      </div>
+      <div id="list" class="list"></div>
+      <div id="list-empty" class="empty" hidden>没有匹配的便签</div>
+    </section>
+    <!-- 右：编辑器 -->
+    <section id="ed-wrap">
+      <div id="ed-head">
+        <span id="ed-title" class="t">未选中便签</span>
+        <span class="sp"></span>
+        <div id="ed-modes" hidden>
+          <button id="btn-edit" class="seg on">编辑</button>
+          <button id="btn-prev" class="seg">预览</button>
+        </div>
+        <button id="btn-save" class="btn primary" disabled>保存</button>
+        <button id="btn-check" class="btn" disabled>标记完成</button>
+        <button id="btn-arch" class="btn" disabled>归档</button>
+        <button id="btn-trash" class="btn danger" disabled>删除</button>
+        <button id="btn-restore" class="btn" hidden>恢复</button>
+      </div>
+
+      <!-- 标签管理页（tabs 的第二页） -->
+      <div id="tagpane" hidden>
+        <div class="tgtop">
+          <input id="tag-new" class="minput" type="text" placeholder="新标签名" spellcheck="false" autocomplete="off">
+          <button id="tag-add" class="btn">给选中便签加标签</button>
+          <span class="sp"></span>
+          <span class="dim" id="tag-tip">先在左边选一个标签，或在中间勾选便签</span>
+        </div>
+        <div id="taglist" class="list"></div>
+      </div>
+
+      <div id="ed-body">
+        <div id="ed-meta">
+          <span class="mlabel">栏</span>
+          <span id="ed-board" class="mval">—</span>
+          <span class="mlabel">标签</span>
+          <input id="ed-tags" class="minput" type="text" placeholder="逗号分隔" spellcheck="false" autocomplete="off" disabled>
+          <span class="mlabel">更新</span>
+          <span id="ed-time" class="mval">—</span>
+        </div>
+
+        <textarea id="ed-text" class="ed" spellcheck="false" placeholder="在这里写…（Ctrl+S 保存）" disabled></textarea>
+        <div id="ed-prev" class="ed prev" hidden></div>
+
+        <div id="ed-foot">
+          <span id="ed-stat" class="dim">—</span>
+          <span class="sp"></span>
+          <button id="btn-copy" class="btn" disabled>复制正文</button>
+          <button id="btn-saveas" class="btn" disabled>导出为 .md</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 状态栏 -->
+  <div id="status">
+    <span id="st-api" class="dot" title="NanoNote 本机接口">接口</span>
+    <span id="st-count" class="dim">—</span>
+    <span class="sp"></span>
+    <span id="st-debug" class="dim"></span>
+    <span id="st-msg" class="dim">就绪</span>
+  </div>
+</div>
+<script src="tool.js"></script>
+</body>
+</html>

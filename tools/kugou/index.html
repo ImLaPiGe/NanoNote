@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>酷狗</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tool.css">
+</head>
+<body>
+
+<!-- 背景律动光层：播放时呼吸流动，暂停时静下来 -->
+<div class="glow" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i></div>
+
+<div class="bar">
+  <span id="conn" class="badge">未连接</span>
+  <span id="lat" class="lat">-- ms</span>
+  <span class="grow"></span>
+  <button id="btn-start" class="ghost">启动内核</button>
+  <button id="btn-stop" class="ghost">停止内核</button>
+  <button id="btn-reload" class="ghost">重连</button>
+</div>
+
+<div class="body">
+
+  <!-- 当前播放 -->
+  <section class="card now-card">
+    <div class="now">
+      <div class="viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="meta">
+        <div id="title" class="song">等待连接…</div>
+        <div id="artist" class="sub">—</div>
+      </div>
+      <span id="state" class="badge">unknown</span>
+    </div>
+
+    <div class="pbar">
+      <span id="pos" class="t">0:00</span>
+      <div class="track"><i id="prog"></i></div>
+      <span id="dur" class="t">--:--</span>
+    </div>
+
+    <div class="keys">
+      <button data-act="previous" class="ctl">上一首</button>
+      <button data-act="toggle" class="ctl primary">播放 / 暂停</button>
+      <button data-act="next" class="ctl">下一首</button>
+      <span class="grow"></span>
+      <button data-act="stop" class="ghost">停止</button>
+      <button id="btn-full" class="ghost">查时长</button>
+    </div>
+  </section>
+
+  <!-- 歌词 -->
+  <section class="card lyric">
+    <div id="lp2" class="lprev l2"></div>
+    <div id="lprev" class="lprev"></div>
+    <div id="lcur" class="lcur none">—</div>
+    <div id="lnext" class="lnext"></div>
+    <div id="ln2" class="lnext l2"></div>
+  </section>
+
+  <!-- 详情 -->
+  <section class="card grid">
+    <div><b>状态码</b><span id="k-code">--</span></div>
+    <div><b>上报进度</b><span id="k-pos">--</span></div>
+    <div><b>推算进度</b><span id="k-est">--</span></div>
+    <div><b>上报距今</b><span id="k-age">--</span></div>
+    <div><b>歌曲时长</b><span id="k-dur">--</span></div>
+    <div><b>歌词</b><span id="k-lyr">--</span></div>
+  </section>
+
+  <div id="err" class="err"></div>
+
+  <!-- 内核日志：默认收起，点标题栏展开 -->
+  <section class="card logs">
+    <details id="logbox">
+      <summary class="logbar">
+        <span class="caret"></span>
+        <span id="coreState">内核未启动</span>
+        <span class="grow"></span>
+        <button id="btn-clear" class="ghost">清日志</button>
+      </summary>
+      <pre id="log"></pre>
+    </details>
+  </section>
+
+</div>
+
+<script src="tool.js"></script>
+</body>
+</html>

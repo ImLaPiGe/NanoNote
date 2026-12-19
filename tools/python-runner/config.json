@@ -1,0 +1,7 @@
+{
+  "id": "python-runner",
+  "name": "Python",
+  "entry": "index.html",
+  "icon": "PY",
+  "description": "conda 环境下的 .py / .pyw 运行器：实时输出、随时停止、按脚本记忆环境"
+}

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="nanonote-size" content="980x640">
+<title>B站下载</title>
+<link rel="stylesheet" href="tool.css">
+</head>
+<body>
+<div class="app">
+
+  <div class="top">
+    <textarea id="links" spellcheck="false" placeholder="粘贴 B 站链接（每行一个）：
+视频 / 合集 / 系列 / 收藏夹 / UP 主投稿 / BV号 / av号 / b23.tv 短链
+例：https://www.bilibili.com/video/BV1xx411c7mD"></textarea>
+    <div class="topbtns">
+      <button id="btnParse" class="primary">解析</button>
+      <button id="btnDl">下载所选</button>
+    </div>
+  </div>
+
+  <div class="opts">
+    <span class="opt wide">
+      <label>保存目录</label>
+      <input id="outdir" spellcheck="false" placeholder="默认 downloads\bili">
+      <button id="btnDir" class="mini">浏览</button>
+    </span>
+    <span class="opt">
+      <label>清晰度</label>
+      <select id="quality">
+        <option value="best">最高可用</option>
+        <option value="8k">8K</option>
+        <option value="4k">4K</option>
+        <option value="1080p60">1080P60</option>
+        <option value="1080p">1080P</option>
+        <option value="720p60">720P60</option>
+        <option value="720p">720P</option>
+        <option value="480p">480P</option>
+        <option value="360p">360P</option>
+      </select>
+    </span>
+    <span class="opt">
+      <label>编码</label>
+      <select id="codec">
+        <option value="auto">自动</option>
+        <option value="h264">H.264 / AVC</option>
+        <option value="h265">H.265 / HEVC</option>
+        <option value="av1">AV1</option>
+      </select>
+    </span>
+    <span class="opt">
+      <label>并发</label>
+      <input id="conc" type="number" min="1" max="8" step="1" value="2">
+    </span>
+    <span class="opt wide">
+      <label>Cookies</label>
+      <input id="cookies" spellcheck="false" placeholder="cookies.txt 路径（1080P+ / 大会员需要）">
+      <button id="btnCk" class="mini">浏览</button>
+    </span>
+    <span class="opt">
+      <label>写便签栏</label>
+      <select id="board"><option value="">当前栏</option></select>
+    </span>
+    <span class="opt check">
+      <input type="checkbox" id="autoNote"><label for="autoNote">下完写便签</label>
+    </span>
+    <span class="opt">
+      <button id="btnStop" class="mini danger" disabled>停止</button>
+    </span>
+  </div>
+
+  <div class="listhead">
+    <label class="chk"><input type="checkbox" id="chkAll"> 全选</label>
+    <span id="stat" class="stat">还没解析</span>
+    <span class="grow"></span>
+    <button id="btnClear" class="mini">清空列表</button>
+  </div>
+
+  <div class="list" id="items"></div>
+
+  <div class="logwrap">
+    <div class="logbar"><span>日志</span><span class="grow"></span><button id="btnLogClear" class="mini">清空日志</button></div>
+    <div class="log" id="log"></div>
+  </div>
+
+</div>
+<script src="tool.js"></script>
+</body>
+</html>

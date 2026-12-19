@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>串口</title>
+<link rel="stylesheet" href="tool.css">
+</head>
+<body>
+<div id="root">
+  <header id="bar">
+    <select id="port" title="串口号"><option value="">COM?</option></select>
+    <select id="baud" title="波特率">
+      <option>300</option><option>600</option><option>1200</option><option>2400</option>
+      <option>4800</option><option>9600</option><option>14400</option><option>19200</option>
+      <option>38400</option><option>57600</option><option selected>115200</option><option>230400</option>
+      <option>460800</option><option>921600</option><option>1000000</option><option>1500000</option>
+      <option>2000000</option>
+    </select>
+    <button id="toggle" class="btn primary">打开</button>
+    <span class="sp"></span>
+    <label class="mini" title="文本或 HEX 显示"><input type="checkbox" id="hex"> HEX</label>
+    <label class="mini" title="显示时间戳"><input type="checkbox" id="ts" checked> 时间</label>
+    <label class="mini" title="串口数据自动保存到本地"><input type="checkbox" id="autosave"> 自动保存</label>
+    <button id="saveas" class="btn" title="把框选内容保存为文件">保存为</button>
+    <button id="settings" class="btn ico" title="串口设置">⚙</button>
+  </header>
+
+  <div id="out-wrap">
+    <div id="out" tabindex="0" spellcheck="false"></div>
+    <button id="tobottom" title="滚到最新">↓</button>
+  </div>
+
+  <div id="inputbar">
+    <textarea id="in" rows="2" spellcheck="false" placeholder="输入要发送的内容…"></textarea>
+    <div class="acts">
+      <button id="send" class="btn primary">发送</button>
+      <label class="mini"><input type="checkbox" id="sendhex"> HEX</label>
+      <label class="mini"><input type="checkbox" id="autosend"> 自动发送</label>
+      <button id="clear-out" class="btn" title="清空接收区">清接收</button>
+      <button id="clear-in" class="btn" title="清空发送区">清发送</button>
+      <span id="sentinfo"></span>
+    </div>
+  </div>
+
+  <div id="ctx">
+    <button data-act="copy">复制</button>
+    <button data-act="copyts">带时间戳复制</button>
+    <button data-act="save">保存为</button>
+  </div>
+
+  <div id="settings-panel">
+    <div class="sh">串口设置 <button id="set-close">×</button></div>
+    <div class="row"><span>数据位</span><select id="cfg-data"><option>5</option><option>6</option><option>7</option><option selected>8</option></select></div>
+    <div class="row"><span>校验</span><select id="cfg-parity"><option value="N">无</option><option value="E">偶</option><option value="O">奇</option><option value="M">标记</option><option value="S">空格</option></select></div>
+    <div class="row"><span>停止位</span><select id="cfg-stop"><option value="1">1</option><option value="1.5">1.5</option><option value="2">2</option></select></div>
+    <div class="row"><span>回显</span><input type="checkbox" id="cfg-loop"></div>
+    <div class="row"><span>换行等待</span><input type="number" id="cfg-linewait" min="0" max="500" step="1" value="1"> <small>ms</small></div>
+    <div class="row"><span>自动滚</span><input type="checkbox" id="cfg-scroll" checked></div>
+    <div class="row"><span>间隔标记</span><input type="checkbox" id="cfg-gap" checked> <small>&gt;5s</small></div>
+    <button id="cfg-save" class="btn primary">保存设置</button>
+    <div class="row logrow"><span>本地日志</span><button id="log-open" class="btn mini">查看</button><button id="log-clear" class="btn mini">清空</button></div>
+  </div>
+</div>
+
+<div id="logview">
+  <div class="lv-head">
+    <span id="lv-title">本地日志</span>
+    <button id="lv-save" class="btn mini">另存为</button>
+    <button id="lv-close" class="btn mini">关闭</button>
+  </div>
+  <pre id="lv-body"></pre>
+</div>
+<script src="tool.js"></script>
+</body>
+</html>

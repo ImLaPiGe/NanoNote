@@ -1,0 +1,28 @@
+# Electron 运行时（发布包另行分发，不入库）
+/NanoNote.exe
+*.dll
+*.pak
+*.dat
+*.bin
+/locales/
+/vk_swiftshader_icd.json
+/version
+LICENSES.chromium.html
+
+# 构建产物（工具内核按各自 README / build 脚本现编）
+*.exe
+
+# 运行期数据
+/data/
+/downloads/
+node_modules/
+*.log
+*.tmp
+__pycache__/
+
+# 旧备份 / 本地草稿
+/_backups/
+/_backup/
+
+# 酷狗歌词缓存（运行时生成）
+tools/kugou/core/歌词缓存/

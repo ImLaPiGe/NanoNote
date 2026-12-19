@@ -1,0 +1,110 @@
+/* 通知工具：一行一条，图标 + 标签 + 正文 + 时间 */
+*{ box-sizing: border-box; }
+html, body{ height: 100%; }
+body{
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 12.5px;
+  color: #1b1b1b;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  -webkit-user-select: none;
+  user-select: none;
+}
+#bar{
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #eee;
+}
+.dot{
+  width: 0.375rem; height: 0.375rem;
+  border-radius: 50%;
+  background: #d8d8d8;
+  flex: none;
+}
+.dot.on{ background: #12b878; box-shadow: 0 0 0 2px rgba(18,184,120,.16); }
+.sum{ color: #4f4f4f; }
+.sp{ flex: 1; }
+.act{
+  border: 1px solid #e7e7e7;
+  background: #fff;
+  color: #4f4f4f;
+  font: inherit;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.3125rem;
+  cursor: pointer;
+}
+.act:hover{ background: #f7f7f7; color: #111; }
+#list{
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.25rem 0;
+}
+.row{
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #f4f4f4;
+  cursor: default;
+}
+.row:hover{ background: #fafafa; }
+.row .ico{
+  width: 1.125rem; height: 1.125rem;
+  flex: none;
+  margin-top: 0.0625rem;
+  border-radius: 0.25rem;
+  object-fit: cover;
+  background: #f2f2f2;
+}
+.row .ico.ph{ display: grid; place-items: center; color: #c4c4c4; font-size: 9px; }
+.row .main{ flex: 1; min-width: 0; }
+.row .top{ display: flex; align-items: center; gap: 0.375rem; }
+.row .tag{
+  flex: none;
+  font-size: 10.5px;
+  color: #0b6b4a;
+  background: #eaf8f1;
+  border-radius: 0.1875rem;
+  padding: 0 0.25rem;
+  max-width: 7.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row.imp .tag{ color: #b3261e; background: #fdecea; }
+.row .time{ color: #b4b4b4; font-size: 10.5px; margin-left: auto; flex: none; }
+.row .msg{
+  margin-top: 0.1875rem;
+  color: #333;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.row.unread .msg{ color: #111; font-weight: 500; }
+.row .mark{
+  width: 0.375rem; height: 0.375rem;
+  border-radius: 50%;
+  background: #12b878;
+  flex: none;
+  margin-top: 0.5rem;
+  visibility: hidden;
+}
+.row.unread .mark{ visibility: visible; }
+.empty{
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  color: #b4b4b4;
+}
+.empty.show{ display: flex; }
+.empty span{ font-size: 10.5px; color: #c8c8c8; }

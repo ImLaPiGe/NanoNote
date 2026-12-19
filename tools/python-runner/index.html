@@ -1,0 +1,1384 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Python</title>
+<style>
+  :root{
+    --ink:#1f2328; --ink2:#4b5563; --muted:#9aa0a6;
+    --line:#e5e8eb; --bg:#fff; --panel:#fafbfc; --outbg:#fcfcfb;
+    --accent:#0b7a56; --accent-bg:#eef8f3; --danger:#c0392b; --warn:#a26a00;
+    --mono:"Cascadia Mono",Consolas,"Courier New",monospace;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; overflow:hidden; }
+  body{
+    font:13px/1.5 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+    color:var(--ink); background:var(--bg);
+    display:flex; flex-direction:column;
+  }
+  button,input,select{ font:inherit; color:inherit; outline:none; }
+  button{
+    height:26px; padding:0 9px; border:1px solid #d7dbe0; border-radius:6px;
+    background:#fff; cursor:pointer; white-space:nowrap;
+  }
+  button:hover{ background:#f4f6f8; }
+  button:active{ background:#eceff2; }
+  button:disabled{ opacity:.42; cursor:default; }
+  button.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.primary:hover{ filter:brightness(1.06); }
+  button.mini{ height:22px; padding:0 7px; font-size:11.5px; color:var(--ink2); }
+  input,select{
+    height:26px; padding:0 7px; border:1px solid #d7dbe0; border-radius:6px; background:#fff;
+    min-width:0;
+  }
+  input:focus,select:focus{ border-color:#8ec7b2; box-shadow:0 0 0 2px rgba(11,122,86,.10); }
+  input.mono{ font-family:var(--mono); font-size:12.5px; }
+  input:disabled{ background:#f7f8f9; color:var(--muted); }
+
+  .row{
+    display:flex; align-items:center; gap:6px;
+    padding:5px 8px; border-bottom:1px solid var(--line); flex:none;
+  }
+  .lab{ width:30px; flex:none; color:var(--muted); font-size:11.5px; }
+  .grow{ flex:1 1 auto; min-width:0; }
+  .hint{
+    color:var(--muted); font-size:11.5px; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; max-width:46%;
+  }
+  .state{ font-size:11.5px; flex:none; min-width:0; white-space:nowrap; }
+  .state.ok{ color:var(--accent); }
+  .state.bad{ color:var(--danger); }
+
+  #env{ flex:0 1 300px; }
+  #refresh{ width:26px; padding:0; flex:none; }
+  /* 环境行右半边别留白：hint 撑开，里面放 conda 路径，窄了自动省略 */
+  #envHint{ flex:1 1 auto; max-width:none; }
+  input.drop-hl{ border-color:var(--accent); box-shadow:0 0 0 3px rgba(11,122,86,.18); }
+  #script{ flex:1 1 auto; }
+  #args{ flex:1 1 auto; }
+  #recent{ flex:0 0 108px; color:var(--ink2); }
+  #run{ min-width:66px; }
+  #stop{ min-width:66px; }
+
+  #outbar{
+    display:flex; align-items:center; gap:6px; flex:none;
+    height:27px; padding:0 8px; border-bottom:1px solid var(--line);
+    background:var(--panel); color:var(--muted); font-size:11.5px;
+  }
+  #dot{
+    width:7px; height:7px; border-radius:50%; background:#c9ced4; flex:none;
+  }
+  #dot.on{ background:var(--accent); box-shadow:0 0 0 3px rgba(11,122,86,.14); animation:pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse{ 50%{ box-shadow:0 0 0 5px rgba(11,122,86,.05); } }
+  #cmd{
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    font-family:var(--mono); font-size:11.5px; color:var(--ink2);
+  }
+
+  #outwrap{ flex:1 1 auto; min-height:0; position:relative; display:flex; overflow:hidden; }
+  #empty{
+    position:absolute; left:14px; top:12px; right:14px;
+    color:#9aa0a6; font-size:12px; line-height:1.9;
+    pointer-events:none; white-space:pre-wrap;
+  }
+  #empty b{ color:#6b7280; font-weight:600; }
+  #empty.hide{ display:none; }
+  #out{
+    flex:1 1 auto; min-height:0; margin:0; padding:7px 10px 12px;
+    overflow:auto; background:var(--outbg);
+    font:12.5px/1.6 var(--mono);
+    white-space:pre-wrap; word-break:break-all;
+    user-select:text; cursor:text;
+  }
+  #out .err{ color:var(--danger); }
+  #out .sys{ color:#8b929a; }
+  #out .ok{ color:var(--accent); }
+  #out .warn{ color:var(--warn); }
+  #out .cmd{ color:#2f3542; font-weight:600; }
+  #out .in{ color:#1a6fb5; }
+  #bottom{
+    position:absolute; right:14px; bottom:12px; display:none;
+    width:32px; height:32px; padding:0; border-radius:50%;
+    border-color:#a9d5c3; background:var(--accent-bg); color:var(--accent);
+    font-size:16px; line-height:1;
+    box-shadow:0 3px 10px rgba(0,0,0,.15);
+  }
+  #bottom.show{ display:block; }
+
+  #inbar{
+    display:flex; align-items:center; gap:6px; flex:none;
+    padding:4px 8px; border-top:1px solid var(--line);
+  }
+  #inbar input{ flex:1 1 auto; }
+  #inbar .lab{ width:34px; }
+  #send{ height:24px; }
+
+  #foot{
+    display:flex; align-items:center; gap:8px; flex:none;
+    padding:3px 9px; border-top:1px solid var(--line);
+    background:var(--panel); font-size:11.5px; color:var(--muted);
+  }
+  #stat.run{ color:var(--accent); }
+  #stat.ok{ color:var(--accent); }
+  #stat.bad{ color:var(--danger); }
+  #stat.warn{ color:var(--warn); }
+  #meta{
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    max-width:72%; text-align:right;
+  }
+</style>
+</head>
+<body>
+
+<div class="row">
+  <span class="lab">环境</span>
+  <select id="env" title="conda 环境"></select>
+  <button id="refresh" title="重新扫描 conda 环境">⟳</button>
+  <span id="envHint" class="hint"></span>
+</div>
+
+<div class="row">
+  <span class="lab">脚本</span>
+  <input id="script" class="mono" placeholder=".py / .pyw 路径，也可以直接从资源管理器拖进来">
+  <span id="scriptState" class="state"></span>
+  <button id="pick">选择…</button>
+  <select id="recent" title="最近运行过的脚本" disabled><option value="">最近…</option></select>
+</div>
+
+<div class="row">
+  <span class="lab">参数</span>
+  <input id="args" class="mono" placeholder="传给脚本的参数，如 --epochs 10；带空格的用引号">
+  <button id="run" class="primary">▶ 运行</button>
+  <button id="stop" disabled>■ 停止</button>
+  <button id="clear" title="清空输出区">清屏</button>
+</div>
+
+<div id="outbar">
+  <span id="dot"></span>
+  <span id="cmd">就绪</span>
+  <span class="grow"></span>
+  <button id="copy" class="mini" title="复制全部输出">复制</button>
+  <button id="save" class="mini" title="把当前输出另存为 .log">保存</button>
+</div>
+
+<div id="outwrap">
+  <div id="empty"><b>Python 运行器</b>
+选一个 conda 环境，再选一个 .py / .pyw，点「运行」。
+
+· 脚本可以直接从资源管理器拖进这个页面
+· 输出实时流出，中文按 UTF-8 解码
+· 「停止」杀掉整个进程树，不留孤儿
+· 每个脚本上次用的环境会记住
+· 运行中可在底部 stdin 给 input() 喂一行
+· 也可以把写着脚本路径的便签拖到「PY」标签上</div>
+  <pre id="out" tabindex="0" spellcheck="false"></pre>
+  <button id="bottom" title="回到最新输出">↓</button>
+</div>
+
+<div id="inbar">
+  <span class="lab">stdin</span>
+  <input id="stdin" class="mono" placeholder="运行中可给脚本发一行输入（input() 能读到），回车发送" disabled>
+  <button id="send" disabled>发送</button>
+</div>
+
+<div id="foot">
+  <span id="stat">就绪</span>
+  <span class="grow"></span>
+  <span id="meta" class="hint"></span>
+</div>
+
+<script>
+'use strict';
+
+/* ==================================================================== *
+ *  NanoNote 工具页：conda 环境下的 .py 运行器
+ *
+ *  这个页面跑在 iframe 里，没有 Node、没有 fs，起进程 / 读文件 / 弹对话框
+ *  全部走 postMessage 请宿主代劳（协议见 tools/_docs/插件开发.md）。
+ *
+ *  设计上只维持「同一时刻一个进程」：多开会让输出、停止、记忆三处都变复杂，
+ *  真需要并发就再开一个 PY 标签。进程本体归宿主管，页面刷新不会杀掉它，
+ *  重开时会用 exec:list + cfg.run 接上。
+ * ==================================================================== */
+
+/* ---------------- 与宿主通信 ---------------- */
+
+let INST = '';
+let seq = 0;
+
+/* 工具页自己的目录：.pyw 的 GUI 启动器就放在旁边 */
+const TOOL_DIR = (() => {
+  try {
+    let p = decodeURIComponent(new URL('.', location.href).pathname);
+    if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1);
+    return p.replace(/\//g, '\\').replace(/\\+$/, '');
+  } catch (e) { return ''; }
+})();
+const GUI_LAUNCHER = TOOL_DIR ? TOOL_DIR + '\\gui-launch.py' : '';
+const pending = new Map();
+const capHooks = new Set();     // capture() 的临时监听，用完即摘
+let CFG = {};                   // 工具自己的持久化配置（notes.json → b.tool.cfg）
+
+const DEF_CFG = {
+  lastEnv: '', lastScript: '',
+  envMap: {}, argsMap: {}, recent: [],
+  run: null,
+  keepLines: 5000, autoScroll: true, clearOnRun: false
+};
+
+/* .pyw 就是无控制台的 .py：Windows 下双击才走 pythonw.exe。
+   这里跑在管道里，统一用 python.exe 起，输出才拿得到。 */
+const SCRIPT_RE = /\.(?:py|pyw)$/i;
+
+function call(type, data) {
+  return new Promise((resolve) => {
+    const id = 'c' + (++seq);
+    pending.set(id, resolve);
+    parent.postMessage(Object.assign({ ns: 'nanonote:tool', type, id, inst: INST }, data), '*');
+  });
+}
+
+function notify(type, data) {
+  parent.postMessage(Object.assign({ ns: 'nanonote:tool', type, inst: INST }, data), '*');
+}
+
+function toast(text) { notify('toast', { text: String(text == null ? '' : text) }); }
+
+function uid() {
+  return Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 6);
+}
+
+/* 短命令：起进程、收全部输出、等退出。找 conda、列环境用。 */
+function capture(cmd, args, opt) {
+  opt = opt || {};
+  const reqId = 'cap-' + uid();
+  return new Promise((resolve) => {
+    let text = '';
+    let done = false;
+    const finish = (v) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      capHooks.delete(hook);
+      resolve(v);
+    };
+    const timer = setTimeout(() => {
+      call('exec:kill', { reqId });
+      finish({ code: null, timeout: true, text });
+    }, opt.timeout || 15000);
+    const hook = (m) => {
+      if (m.reqId !== reqId) return;
+      if (m.kind === 'out' || m.kind === 'err') { text += m.chunk || ''; return; }
+      if (m.kind === 'error') { text += '\n' + String(m.message || ''); finish({ code: null, text }); return; }
+      if (m.kind === 'exit') finish({ code: m.code, text });
+    };
+    capHooks.add(hook);
+    call('exec', {
+      reqId, cmd, args: args || [], shell: false, encoding: 'utf8',
+      cwd: opt.cwd, env: opt.env
+    }).then((r) => {
+      if (!r || !r.ok) finish({ code: null, text: (r && r.error) || '无法启动进程' });
+    });
+  });
+}
+
+/* ---------------- 能力注册 ---------------- */
+
+const CAPS = {
+  label: 'PY',
+  badge: false,
+  ticker: true,
+  search: false,
+  ctx: [
+    // when.ext：只在这条便签是 .py / .pyw 文件路径时才出现。
+    // 不写 when 的话，图片便签、纯文本便签上也会冒出「用 Python 运行」。
+    { id: 'run', label: '用 Python 运行', hint: 'Python', when: { ext: ['py', 'pyw'] } },
+    { id: 'stop', label: '停止 Python 运行', hint: 'Python', when: { ext: ['py', 'pyw'] } }
+  ],
+  commands: [
+    { id: 'run', title: '运行 Python 脚本', key: 'Ctrl+Alt+R' },
+    { id: 'stop', title: '停止 Python 脚本', key: 'Ctrl+Alt+S' }
+  ],
+  settings: [
+    { key: 'keepLines', label: '输出保留行数', type: 'number', def: 5000, hint: '超出后丢弃最老的行；长任务建议 3000~8000' },
+    { key: 'autoScroll', label: '自动滚动到底部', type: 'check', def: true, hint: '只在你本来就贴着底部时才滚，不抢滚动位置' },
+    { key: 'clearOnRun', label: '运行前清空输出', type: 'check', def: false }
+  ],
+  events: []
+};
+
+/* ---------------- DOM ---------------- */
+
+const $ = (id) => document.getElementById(id);
+const els = {
+  env: $('env'), refresh: $('refresh'), envHint: $('envHint'),
+  script: $('script'), scriptState: $('scriptState'), pick: $('pick'), recent: $('recent'),
+  args: $('args'), run: $('run'), stop: $('stop'), clear: $('clear'),
+  outbar: $('outbar'), dot: $('dot'), cmd: $('cmd'), out: $('out'), bottom: $('bottom'),
+  empty: $('empty'),
+  copy: $('copy'), save: $('save'),
+  stdin: $('stdin'), send: $('send'),
+  stat: $('stat'), meta: $('meta')
+};
+
+/* ---------------- 状态 ---------------- */
+
+let ENVS = [];              // [{ path, name }]
+let ENVINFO = {};
+let CONDA_BIN = '';   // 找到的 conda.exe，环境行右侧显示用
+let booted = false;
+let loadingEnvs = false;
+let running = null;         // { reqId, script, envPath, args, startedAt, stopRequested }
+let runReqId = '';          // 提前记下 reqId：极短的脚本可能在 exec 回执之前就吐输出
+let timer = 0;
+let tickerTimer = 0;
+let stick = true;           // 输出区是否贴着底部
+let statTimer = 0;
+let flushTimer = 0;
+let queue = [];
+let nodes = [];
+let lineCount = 0;
+
+/* ---------------- 宿主消息 ---------------- */
+
+window.addEventListener('message', (e) => {
+  const m = e.data;
+  if (!m || m.ns !== 'nanonote:host') return;
+
+  if (m.type === 'hello') {
+    INST = String(m.inst || '');
+    CFG = Object.assign({}, DEF_CFG, m.cfg || {}, m.toolCfg || {});
+    notify('register', { caps: CAPS });
+    boot();
+    return;
+  }
+  if (m.type === 'result') {
+    const fn = pending.get(m.id);
+    if (fn) { pending.delete(m.id); fn(m.value); }
+    return;
+  }
+  if (m.type === 'exec:event') { routeExec(m); return; }
+  if (m.type === 'ctx:invoke') { onCtx(String(m.id || ''), String(m.text || '')); return; }
+  if (m.type === 'tool:drop') { onDrop(String(m.text || '')); return; }
+  if (m.type === 'toolcfg') {
+    Object.assign(CFG, m.cfg || {});
+    trimOut();
+    return;
+  }
+});
+
+function routeExec(m) {
+  if (!m || !m.reqId) return;
+  capHooks.forEach((h) => h(m));
+  if (m.reqId === runReqId) onRunEvent(m);
+}
+
+/* ---------------- 启动 ---------------- */
+
+async function boot() {
+  if (booted) return;
+  booted = true;
+
+  try { ENVINFO = (await call('env:info')) || {}; } catch (e) { ENVINFO = {}; }
+
+  if (CFG.lastScript) {
+    els.script.value = normPath(CFG.lastScript);
+  }
+  renderRecent();
+  await loadEnvs();
+
+  if (CFG.lastScript) applyScriptMemory(CFG.lastScript, { quiet: true });
+  else setEnvSelection(CFG.lastEnv);
+
+  updateMeta();
+  await reattach();
+}
+
+/* ---------------- conda 环境 ---------------- */
+
+async function findConda() {
+  const r = await capture('where', ['conda'], { timeout: 6000 });
+  const lines = String(r.text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  const cands = [];
+  for (const line of lines) {
+    if (/\.exe$/i.test(line)) { cands.push(line); continue; }
+    // where 先命中的通常是 condabin\conda.bat，同级的 Scripts\conda.exe 才是能直接 spawn 的
+    const m = /^(.*)[\\/]condabin[\\/]conda\.(?:bat|cmd)$/i.exec(line);
+    if (m) cands.push(m[1] + '\\Scripts\\conda.exe');
+  }
+  const home = String(ENVINFO.userProfile || '');
+  const local = String(ENVINFO.localAppData || '');
+  const roots = [
+    home + '\\anaconda3', home + '\\miniconda3', home + '\\miniforge3', home + '\\mambaforge',
+    local + '\\anaconda3', local + '\\miniconda3', local + '\\miniforge3',
+    'C:\\ProgramData\\anaconda3', 'C:\\ProgramData\\miniconda3', 'C:\\ProgramData\\miniforge3'
+  ];
+  roots.forEach((root) => { if (root) cands.push(root + '\\Scripts\\conda.exe'); });
+
+  for (const p of cands) {
+    if (!p) continue;
+    const st = await call('fs:stat', { path: p });
+    if (st && st.ok && !st.dir) return p;
+  }
+  return '';
+}
+
+function condaRootOf(exe) {
+  const d = dirOf(exe);
+  return /[\\/]Scripts$/i.test(d) ? dirOf(d) : dirOf(exe);
+}
+
+function envDisplayName(p, root, json) {
+  if (eqPath(p, root)) return 'base';
+  const details = (json && json.envs_details) || {};
+  const d = details[p] || Object.keys(details).map((k) => details[k] && eqPath(k, p) ? details[k] : null).filter(Boolean)[0];
+  if (d && d.base) return 'base';
+  if (d && d.name) return d.name;
+  const b = baseName(p);
+  if (!b) return p;
+  // .idfenv 这种隐藏环境，光看名字不知道是谁的，把上一级带上
+  if (b.charAt(0) === '.') return baseName(dirOf(p)) + '\\' + b;
+  return b;
+}
+
+/* 环境行右半边：当前解释器路径 + 环境数（窗口宽时把空位填满） */
+function refreshEnvHint() {
+  const env = els.env.value;
+  const py = env ? joinPath(env, 'python.exe') : '';
+  els.envHint.textContent = ENVS.length + ' 个环境' + (py ? ' · ' + py : (CONDA_BIN ? ' · conda：' + CONDA_BIN : ''));
+  els.envHint.title = (py ? py + '\n' : '') + (CONDA_BIN ? 'conda：' + CONDA_BIN : '');
+}
+
+async function loadEnvs() {
+  if (loadingEnvs) return;
+  loadingEnvs = true;
+  const cur = els.env.value;
+  els.env.disabled = true;
+  els.envHint.textContent = '扫描中…';
+  try {
+    const conda = await findConda();
+    if (!conda) {
+      ENVS = [];
+      CONDA_BIN = '';
+      els.env.innerHTML = '<option value="">没找到 conda</option>';
+      els.envHint.textContent = '未找到 conda';
+      push('没找到 conda：PATH 里没有，常见安装位置也没有。\n' +
+        '试过：<用户目录>\\anaconda3|miniconda3|miniforge3\\Scripts\\conda.exe，以及 C:\\ProgramData\\ 下同名目录。\n', 'err');
+      return;
+    }
+    const r = await capture(conda, ['env', 'list', '--json'], { timeout: 30000 });
+    let json = null;
+    try { json = parseLooseJson(r.text); } catch (e) { json = null; }
+    if (!json || !Array.isArray(json.envs)) {
+      throw new Error('conda 没有返回环境列表：' + String(r.text || '').slice(0, 160));
+    }
+
+    const root = condaRootOf(conda);
+    CONDA_BIN = conda;
+    const seen = new Set();
+    ENVS = [];
+    for (const raw of json.envs) {
+      const p = String(raw || '').replace(/[\\/]+$/, '');
+      if (!p) continue;
+      const key = p.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      ENVS.push({ path: p, name: envDisplayName(p, root, json) });
+    }
+    ENVS.sort((a, b) => {
+      if (a.name === 'base') return -1;
+      if (b.name === 'base') return 1;
+      return a.name.localeCompare(b.name, 'zh-CN', { numeric: true });
+    });
+
+    renderEnvs(cur);
+    refreshEnvHint();
+  } catch (e) {
+    els.envHint.textContent = '扫描失败';
+    push('[环境] ' + String((e && e.message) || e) + '\n', 'err');
+    if (!ENVS.length) els.env.innerHTML = '<option value="">扫描失败</option>';
+  } finally {
+    els.env.disabled = false;
+    loadingEnvs = false;
+    updateMeta();
+  }
+}
+
+function renderEnvs(prefer) {
+  if (!ENVS.length) {
+    els.env.innerHTML = '<option value="">没有环境</option>';
+    return;
+  }
+  els.env.innerHTML = ENVS.map((e) =>
+    '<option value="' + esc(e.path) + '" title="' + esc(e.path) + '">' + esc(e.name) + '</option>'
+  ).join('');
+
+  const desired = [
+    prefer,
+    CFG.envMap && CFG.envMap[normPath(els.script.value).toLowerCase()],
+    CFG.lastEnv
+  ].filter(Boolean);
+  let hit = null;
+  for (const want of desired) {
+    hit = ENVS.find((e) => eqPath(e.path, want));
+    if (hit) break;
+  }
+  if (!hit) hit = ENVS.find((e) => e.name === 'base') || ENVS[0];
+  els.env.value = hit ? hit.path : '';
+}
+
+function setEnvSelection(p) {
+  if (!p || !ENVS.length) return;
+  const hit = ENVS.find((e) => eqPath(e.path, p));
+  if (hit) els.env.value = hit.path;
+}
+
+function envNameOf(p) {
+  const hit = ENVS.find((e) => eqPath(e.path, p));
+  if (hit) return hit.name;
+  return baseName(p) || p;
+}
+
+/* 给 CONDA_DEFAULT_ENV 用的名字：隐藏环境的显示名带了上级目录，不能直接用 */
+function condaNameOf(p) {
+  const n = envNameOf(p);
+  return n === 'base' ? 'base' : (baseName(p) || n);
+}
+
+/* ---------------- 记忆 ---------------- */
+
+function remember(script, envPath) {
+  script = normPath(script);
+  if (!script || !envPath) return;
+  const key = script.toLowerCase();
+
+  CFG.lastEnv = envPath;
+  CFG.lastScript = script;
+
+  CFG.envMap = CFG.envMap || {};
+  delete CFG.envMap[key];
+  CFG.envMap[key] = envPath;
+  trimMap(CFG.envMap, 200);
+
+  const args = String(els.args.value || '').trim();
+  CFG.argsMap = CFG.argsMap || {};
+  if (args) {
+    delete CFG.argsMap[key];
+    CFG.argsMap[key] = args;
+  } else {
+    delete CFG.argsMap[key];
+  }
+  trimMap(CFG.argsMap, 200);
+
+  CFG.recent = [script].concat((CFG.recent || []).filter((x) => String(x).toLowerCase() !== key)).slice(0, 10);
+  saveCfg();
+  renderRecent();
+}
+
+function trimMap(obj, max) {
+  const keys = Object.keys(obj);
+  if (keys.length <= max) return;
+  keys.slice(0, keys.length - max).forEach((k) => { delete obj[k]; });
+}
+
+function saveCfg() {
+  notify('config', {
+    cfg: {
+      lastEnv: CFG.lastEnv || '',
+      lastScript: CFG.lastScript || '',
+      envMap: CFG.envMap || {},
+      argsMap: CFG.argsMap || {},
+      recent: CFG.recent || [],
+      run: CFG.run || null
+    }
+  });
+}
+
+function applyScriptMemory(script, opt) {
+  opt = opt || {};
+  const p = normPath(script);
+  if (!p) { setEnvSelection(CFG.lastEnv); return; }
+
+  els.script.value = p;
+  const key = p.toLowerCase();
+  const env = (CFG.envMap && CFG.envMap[key]) || CFG.lastEnv || '';
+  if (env) setEnvSelection(env);
+
+  const args = CFG.argsMap && CFG.argsMap[key];
+  if (args !== undefined) els.args.value = args;
+  else els.args.value = '';   // 换脚本时别把上一个脚本的参数带过去
+
+  checkScript(p, !opt.quiet);
+  updateMeta();
+}
+
+function renderRecent() {
+  const list = (CFG.recent || []).filter(Boolean);
+  els.recent.innerHTML = '<option value="">最近…</option>' + list.map((p) =>
+    '<option value="' + esc(p) + '" title="' + esc(p) + '">' + esc(baseName(p)) + ' — ' + esc(baseName(dirOf(p))) + '</option>'
+  ).join('');
+  els.recent.disabled = !list.length;
+}
+
+/* ---------------- 输出区 ---------------- */
+
+function cleanText(s) {
+  s = String(s);
+  // OSC（含超链接）、CSI（颜色/光标）、其他两字节转义，宿主不解码，自己剥
+  s = s.replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '');
+  s = s.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g, '');
+  s = s.replace(/\x1b[@-_]/g, '');
+  // 没有 TTY 时脚本仍可能用 \r 刷进度；统一成换行，至少不丢内容
+  return s.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+}
+
+function push(text, cls) {
+  if (!text) return;
+  const t = cleanText(text);
+  if (!t) return;
+  queue.push({ t, cls: cls || '' });
+  if (!flushTimer) flushTimer = setTimeout(flush, 18);
+}
+
+function flush() {
+  flushTimer = 0;
+  if (!queue.length) return;
+  const batch = queue;
+  queue = [];
+
+  // 同类的连续 chunk 合成一个 span：一万行输出不会变成一万个节点
+  for (let i = 0; i < batch.length;) {
+    const cls = batch[i].cls;
+    let text = '';
+    while (i < batch.length && batch[i].cls === cls) { text += batch[i].t; i++; }
+    appendNode(text, cls);
+  }
+  trimOut();
+  if (stick && CFG.autoScroll !== false) els.out.scrollTop = els.out.scrollHeight;
+  updateBottom();
+}
+
+function flushNow() {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
+  flush();
+}
+
+function appendNode(text, cls) {
+  const span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = text;
+  els.out.appendChild(span);
+  els.empty.classList.add('hide');
+  const lines = (text.match(/\n/g) || []).length;
+  nodes.push({ node: span, lines });
+  lineCount += lines;
+}
+
+function trimOut() {
+  const keep = Math.max(200, Number(CFG.keepLines) || 5000);
+  // 按整块 span 丢，丢到不超上限为止；可能一次丢掉一条 chunk 的行数，
+  // 但「上限」就是上限，宁可少留一点也不让内存一直涨。
+  while (nodes.length > 1 && lineCount > keep) {
+    const n = nodes.shift();
+    lineCount -= n.lines;
+    if (n.node.parentNode) n.node.parentNode.removeChild(n.node);
+  }
+}
+
+function clearOut() {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = 0; }
+  queue = [];
+  nodes = [];
+  lineCount = 0;
+  els.out.textContent = '';
+  els.empty.classList.toggle('hide', !!running);
+  stick = true;
+  updateBottom();
+}
+
+function atBottom() {
+  const o = els.out;
+  return o.scrollHeight - o.scrollTop - o.clientHeight < 12;
+}
+
+function updateBottom() {
+  const show = !stick && els.out.scrollHeight > els.out.clientHeight + 24;
+  els.bottom.classList.toggle('show', show);
+}
+
+els.out.addEventListener('scroll', () => {
+  stick = atBottom();
+  updateBottom();
+});
+
+els.bottom.addEventListener('click', () => {
+  stick = true;
+  els.out.scrollTop = els.out.scrollHeight;
+  updateBottom();
+});
+
+/* ---------------- 运行 ---------------- */
+
+async function run(scriptArg) {
+  if (!INST) return;
+  if (running) { toast('已有任务在运行，先点「停止」'); return; }
+
+  const script = normPath(scriptArg || els.script.value);
+  const envPath = els.env.value;
+
+  if (!envPath) { toast('先选一个 conda 环境'); return; }
+  if (!script) { toast('先选一个 .py / .pyw 脚本'); els.script.focus(); return; }
+  if (!SCRIPT_RE.test(script)) { toast('只支持 .py / .pyw 文件'); return; }
+
+  const st = await call('fs:stat', { path: script });
+  if (!st || !st.ok) {
+    push('[错误] 文件不存在：' + script + '\n', 'err');
+    toast('脚本不存在');
+    return;
+  }
+  if (st.dir) { push('[错误] 这是个目录，不是脚本：' + script + '\n', 'err'); return; }
+
+  const py = joinPath(envPath, 'python.exe');
+  const pySt = await call('fs:stat', { path: py });
+  if (!pySt || !pySt.ok) {
+    push('[错误] 这个环境里没有 python.exe：' + py + '\n', 'err');
+    toast('该环境缺少 python.exe');
+    return;
+  }
+
+  /* .pyw 基本等于「无控制台的 GUI 程序」。宿主起进程固定带 windowsHide，
+     GUI 的第一次 show() 会被 SW_HIDE 吞掉，窗口一直隐藏，看起来就像卡死。
+     这里用同一个 python.exe 再套一层启动器：新进程拿自己的 nCmdShow，窗口正常显示，
+     stdout/stderr 仍接回管道（报错看得到），启动器等它退出并回传退出码。 */
+  let guiMode = false;
+  if (/\.pyw$/i.test(script)) {
+    if (!GUI_LAUNCHER) {
+      push('· 没找到 gui-launch.py，GUI 窗口可能被宿主隐藏。\n', 'warn');
+    } else {
+      const ls = await call('fs:stat', { path: GUI_LAUNCHER });
+      if (ls && ls.ok) guiMode = true;
+      else push('· 缺少 gui-launch.py：' + GUI_LAUNCHER + '，GUI 窗口可能被宿主隐藏。\n', 'warn');
+    }
+  }
+
+  // 连点两下时两次调用会一起走完上面的 await；这里再挡一次，
+  // 否则第二个请求会覆盖 running，前一个进程就失去「停止」入口了。
+  if (running) { toast('已有任务在运行，先点「停止」'); return; }
+
+  const args = parseArgs(els.args.value);
+  if (CFG.clearOnRun) clearOut();
+
+  const reqId = 'py-' + uid();
+  const startedAt = Date.now();
+
+  echoRun(script, envPath, py, args, guiMode);
+
+  running = { reqId, script, envPath, args, startedAt, gui: guiMode, stopRequested: false };
+  runReqId = reqId;
+  CFG.run = { reqId, script, envPath, args, startedAt };
+  saveCfg();
+  setRunningUI(true);
+  startTimer();
+
+  const pathList = [
+    envPath,
+    envPath + '\\Library\\mingw-w64\\bin',
+    envPath + '\\Library\\usr\\bin',
+    envPath + '\\Library\\bin',
+    envPath + '\\Scripts',
+    envPath + '\\bin'
+  ].join(';') + ';' + String(ENVINFO.pathEnv || '');
+
+  const r = await call('exec', {
+    reqId,
+    cmd: py,
+    args: (guiMode ? [GUI_LAUNCHER, py, script] : [script]).concat(args),
+    cwd: dirOf(script),
+    shell: false,
+    encoding: 'utf8',
+    env: {
+      PYTHONIOENCODING: 'utf-8',   // 不设就是 cp936，管道里中文全乱码
+      PYTHONUNBUFFERED: '1',       // 不设输出会攒到进程结束才吐
+      PYTHONUTF8: '1',
+      CONDA_PREFIX: envPath,
+      CONDA_DEFAULT_ENV: condaNameOf(envPath),
+      PATH: pathList
+    }
+  });
+
+  if (!r || !r.ok) {
+    push('[错误] 启动失败：' + ((r && r.error) || '未知错误') + '\n', 'err');
+    endRun({ code: null, failed: true, ms: Date.now() - startedAt });
+    return;
+  }
+
+  remember(script, envPath);
+  updateMeta();
+}
+
+function echoRun(script, envPath, py, args, gui) {
+  const line = ['$', quote(py), quote(script)].concat(args.map(quote)).join(' ');
+  push('\n' + line + '\n', 'cmd');
+  push('  ' + envNameOf(envPath) + ' · cwd ' + (dirOf(script) || '.') + '\n', 'sys');
+  if (gui) {
+    push('  · GUI 脚本：窗口会另开（可能被置顶的 NanoNote 挡住），关掉窗口进程才结束。\n', 'sys');
+    push('  · 启动失败的报错仍会显示在这里。\n', 'sys');
+  }
+}
+
+function onRunEvent(m) {
+  if (m.kind === 'out') { push(m.chunk, ''); return; }
+  if (m.kind === 'err') { push(m.chunk, 'err'); return; }
+  if (m.kind === 'error') {
+    push('\n[错误] ' + (m.message || '进程启动失败') + '\n', 'err');
+    endRun({ code: null, failed: true, ms: running ? Date.now() - running.startedAt : 0 });
+    return;
+  }
+  if (m.kind === 'exit') { endRun(m); }
+}
+
+function endRun(m) {
+  if (!running && !runReqId) return;
+  const info = running || {};
+  const started = info.startedAt || Date.now();
+
+  flushNow();
+
+  const ms = (m && m.ms) || (Date.now() - started);
+  const secs = (ms / 1000).toFixed(1);
+  let cls = 'sys';
+  let text = '';
+
+  if (info.stopRequested) {
+    text = '[已停止] ' + secs + 's';
+    cls = 'warn';
+    setStat('已停止', 'warn');
+  } else if (m && m.failed) {
+    text = '[启动失败]';
+    cls = 'err';
+    setStat('启动失败', 'bad');
+  } else if (m && m.code === 0) {
+    text = '[完成] 退出码 0 · ' + secs + 's';
+    cls = 'ok';
+    setStat('完成 · ' + secs + 's', 'ok');
+  } else if (m && m.code === null) {
+    text = '[已结束] 进程被终止 · ' + secs + 's';
+    cls = 'warn';
+    setStat('已结束 · ' + secs + 's', 'warn');
+  } else {
+    text = '[退出码 ' + (m ? m.code : '?') + '] ' + secs + 's';
+    cls = 'err';
+    setStat('退出码 ' + (m ? m.code : '?'), 'bad');
+  }
+
+  push('\n' + text + '\n', cls);
+
+  const short = baseName(info.script || '') || 'Python';
+  notify('ticker', {
+    text: info.stopRequested ? short + ' 已停止'
+      : (m && m.failed) ? short + ' 启动失败'
+      : (m && m.code === 0) ? short + ' 完成 · ' + secs + 's'
+      : short + ' 退出码 ' + (m ? m.code : '?')
+  });
+
+  running = null;
+  runReqId = '';
+  clearInterval(timer); timer = 0;
+  clearInterval(tickerTimer); tickerTimer = 0;
+  CFG.run = null;
+  saveCfg();
+  setRunningUI(false);
+  updateMeta();
+}
+
+async function stopRun() {
+  if (!running || running.stopRequested) return;
+  running.stopRequested = true;
+  els.stop.disabled = true;
+  push('\n· 正在停止（taskkill /T /F）…\n', 'sys');
+
+  const reqId = running.reqId;
+  const r = await call('exec:kill', { reqId });
+  if (!r || !r.ok) push('· 停止请求没有生效：' + ((r && r.error) || '未知') + '\n', 'sys');
+
+  // 正常会等来 exit；万一丢了，用 exec:list 兜底把界面收回「已停止」
+  setTimeout(async () => {
+    if (!running || running.reqId !== reqId) return;
+    let list = [];
+    try { list = (await call('exec:list')) || []; } catch (e) { list = []; }
+    const alive = Array.isArray(list) && list.some((x) => x.reqId === reqId);
+    if (!alive) {
+      endRun({ code: null, ms: Date.now() - running.startedAt });
+    } else {
+      // taskkill 没杀掉（进程卡在不可中断状态 / 权限问题）：把停止按钮还回去
+      running.stopRequested = false;
+      els.stop.disabled = false;
+      push('· 进程仍在运行，停止没有生效；可以再点一次「停止」\n', 'warn');
+    }
+  }, 1500);
+}
+
+function setRunningUI(on) {
+  els.run.disabled = !!on;
+  els.stop.disabled = !on;
+  els.stdin.disabled = !on;
+  els.send.disabled = !on;
+  els.dot.classList.toggle('on', !!on);
+  if (!on) els.stdin.value = '';
+  notify('badge', { on: !!on });
+}
+
+function startTimer() {
+  clearInterval(timer);
+  clearInterval(tickerTimer);
+
+  const paint = () => {
+    if (!running) return;
+    const s = ((Date.now() - running.startedAt) / 1000).toFixed(1);
+    setStat('运行中 ' + s + 's', 'run');
+    els.cmd.textContent = baseName(running.script) + ' · ' + envNameOf(running.envPath);
+  };
+  paint();
+  timer = setInterval(paint, 200);
+  tickerTimer = setInterval(() => {
+    if (!running) return;
+    notify('ticker', { text: baseName(running.script) + ' 运行中 ' + Math.round((Date.now() - running.startedAt) / 1000) + 's' });
+  }, 5000);
+}
+
+function setStat(text, cls) {
+  els.stat.textContent = text;
+  els.stat.className = cls || '';
+}
+
+/* ---------------- 重开 / 刷新后接上还在跑的进程 ---------------- */
+
+async function reattach() {
+  const rec = CFG.run;
+  let list = [];
+  try { list = (await call('exec:list')) || []; } catch (e) { list = []; }
+  const alive = !!(rec && Array.isArray(list) && list.some((x) => x.reqId === rec.reqId));
+
+  if (alive) {
+    running = {
+      reqId: rec.reqId,
+      script: rec.script,
+      envPath: rec.envPath,
+      args: rec.args || [],
+      startedAt: rec.startedAt || Date.now(),
+      stopRequested: false
+    };
+    runReqId = rec.reqId;
+    els.script.value = rec.script || '';
+    setEnvSelection(rec.envPath);
+    els.args.value = (rec.args || []).map(quote).join(' ');
+    setRunningUI(true);
+    startTimer();
+    updateMeta();
+    push('· 已接上仍在运行的进程；刷新前的输出不再保留，新的输出从此刻开始。\n', 'sys');
+    return;
+  }
+
+  if (rec) {
+    CFG.run = null;
+    saveCfg();
+    push('· 上次的进程已结束（页面重新打开，旧输出不再保留）。\n', 'sys');
+  }
+}
+
+/* ---------------- 选择脚本 / 便签 ---------------- */
+
+async function pickScript() {
+  const cur = normPath(els.script.value);
+  const r = await call('dialog:open', {
+    mode: 'file',
+    filters: [{ name: 'Python', extensions: ['py', 'pyw'] }],
+    defaultPath: dirOf(cur) || ''
+  });
+  if (!r || !r.ok) return;
+  if (r.paths && r.paths.length > 1) toast('选了 ' + r.paths.length + ' 个，取第一个');
+  applyScriptMemory(r.path);
+}
+
+/* ---------------- 从资源管理器拖文件 ---------------- */
+
+function hasFiles(e) {
+  const t = e.dataTransfer && e.dataTransfer.types;
+  return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0;
+}
+
+/* file:///D:/a.py → D:\a.py；file://server/share/a.py → \\server\share\a.py */
+function fileUrlToPath(u) {
+  const m = /^file:\/\/([^/]*)(\/.*)?$/i.exec(String(u || '').trim());
+  if (!m) return '';
+  const host = m[1] || '';
+  const rest = m[2] || '';
+  if (host && host.toLowerCase() !== 'localhost') {
+    return ('\\\\' + host + rest).replace(/\//g, '\\');
+  }
+  let p = rest.replace(/^\/(?=[A-Za-z]:)/, '');
+  try { p = decodeURIComponent(p); } catch (e) {}
+  return p.replace(/\//g, '\\');
+}
+
+function dragPathOf(file, dt) {
+  try { if (file && file.path) return String(file.path); } catch (e) {}
+
+  /* 工具页 nodeIntegration:false，Electron 32+ 的 File 已经没有 path。
+     宿主 preload 暴露了 api.getPath()（内部走 webUtils），而主窗口设了
+     webSecurity:false，所以 iframe 可以直接借父窗口这份 API 拿真实路径。 */
+  const seen = new Set();
+  for (const win of [window.parent, window.top, window]) {
+    if (!win || seen.has(win)) continue;
+    seen.add(win);
+    try {
+      const api = win.api;
+      if (api && typeof api.getPath === 'function') {
+        const p = api.getPath(file);
+        if (p) return String(p);
+      }
+    } catch (e) { /* 跨上下文被拒就试下一种 */ }
+  }
+
+  // 兜底：个别环境会把路径塞进 uri-list / text
+  let raw = '';
+  try { raw = dt.getData('text/uri-list') || ''; } catch (e) {}
+  if (!raw) { try { raw = dt.getData('text/plain') || ''; } catch (e) {} }
+  for (const line of String(raw).split(/\r?\n/)) {
+    const s = line.trim();
+    if (!s) continue;
+    if (/^file:\/\//i.test(s)) return fileUrlToPath(s);
+    if (/^(?:[A-Za-z]:[\\/]|\\\\)/.test(s)) return s;
+  }
+  return '';
+}
+
+function paintDrop(on) {
+  els.script.classList.toggle('drop-hl', !!on);
+}
+
+window.addEventListener('dragover', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();                       // 不拦就会在 iframe 里打开这个文件
+  try { e.dataTransfer.dropEffect = 'copy'; } catch (err) {}
+  paintDrop(true);
+});
+window.addEventListener('dragleave', (e) => {
+  if (!hasFiles(e)) return;
+  if (!e.relatedTarget) paintDrop(false);
+});
+window.addEventListener('dragend', () => paintDrop(false));
+window.addEventListener('drop', (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  paintDrop(false);
+  const files = Array.from(e.dataTransfer.files || []);
+  if (!files.length) return;
+  if (files.length > 1) toast('拖了 ' + files.length + ' 个文件，取第一个');
+  const f = files[0];
+  const p = dragPathOf(f, e.dataTransfer);
+  if (!p) {
+    toast('系统没把文件路径传进来：点「选择…」选文件');
+    return;
+  }
+  if (!SCRIPT_RE.test(p)) {
+    toast('只支持 .py / .pyw，拖进来的是 ' + (f.name || baseName(p)));
+    return;
+  }
+  applyScriptMemory(p);
+  els.script.focus();
+  toast('已载入 ' + baseName(p) + '，Ctrl+Enter 运行');
+});
+
+function onCtx(action, text) {
+  if (action === 'stop') { stopRun(); return; }
+  if (action !== 'run') return;
+  const p = firstPy(text);
+  if (p) applyScriptMemory(p);
+  run();
+}
+
+function onDrop(text) {
+  const p = firstPy(text);
+  if (!p) { toast('便签里没找到 .py / .pyw 路径'); return; }
+  applyScriptMemory(p);
+  push('· 从便签载入：' + p + '\n', 'sys');
+  if (running) { toast('正在运行，停止后再跑'); return; }
+  run();
+}
+
+function firstPy(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  for (const raw of lines) {
+    const s = normPath(raw);
+    if (s && SCRIPT_RE.test(s)) return s;
+  }
+  return '';
+}
+
+let statToken = 0;
+async function checkScript(p, loud) {
+  const token = ++statToken;
+  if (!p) { els.scriptState.textContent = ''; els.scriptState.className = 'state'; return; }
+  if (!SCRIPT_RE.test(p)) {
+    els.scriptState.textContent = loud === false ? '' : '不是 .py / .pyw';
+    els.scriptState.className = 'state bad';
+    return;
+  }
+  const st = await call('fs:stat', { path: p });
+  if (token !== statToken) return;   // 快速改路径时丢掉过期结果
+  if (st && st.ok && !st.dir) {
+    els.scriptState.textContent = '✓';
+    els.scriptState.className = 'state ok';
+    els.scriptState.title = '文件存在 · ' + fileSize(st.size);
+  } else {
+    els.scriptState.textContent = '✗ 不存在';
+    els.scriptState.className = 'state bad';
+    els.scriptState.title = p;
+  }
+}
+
+/* ---------------- 输出操作 ---------------- */
+
+async function copyOut() {
+  const text = els.out.textContent || '';
+  if (!text.trim()) { toast('没有输出'); return; }
+  await call('clipboard', { text });
+  toast('已复制 ' + text.length + ' 字符');
+}
+
+async function saveOut() {
+  const text = els.out.textContent || '';
+  if (!text.trim()) { toast('没有输出'); return; }
+  const base = baseName(normPath(els.script.value)).replace(/\.(?:py|pyw)$/i, '') || 'python';
+  const ok = await call('saveas', { text, ext: '.log', name: base + '-' + stamp() });
+  if (ok) toast('已保存');
+}
+
+/* ---------------- 小工具 ---------------- */
+
+function normPath(p) {
+  return String(p == null ? '' : p)
+    .replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '')
+    .replace(/\s+$/,'');
+}
+
+function baseName(p) {
+  const seg = String(p || '').split(/[\\/]/).filter(Boolean);
+  return seg.length ? seg[seg.length - 1] : String(p || '');
+}
+
+function dirOf(p) {
+  const s = String(p || '');
+  const i = Math.max(s.lastIndexOf('\\'), s.lastIndexOf('/'));
+  return i > 0 ? s.slice(0, i) : '';
+}
+
+function joinPath(dir, name) {
+  return String(dir || '').replace(/[\\/]+$/, '') + '\\' + name;
+}
+
+function eqPath(a, b) {
+  return String(a || '').toLowerCase() === String(b || '').toLowerCase();
+}
+
+/* conda 偶尔会在 JSON 前后夹警告行；切出最外层的 {…} 再 parse */
+function parseLooseJson(text) {
+  const s = String(text || '');
+  const a = s.indexOf('{');
+  const b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  return JSON.parse(s.slice(a, b + 1));
+}
+
+function quote(s) {
+  s = String(s == null ? '' : s);
+  return /[\s"]/.test(s) ? '"' + s.replace(/"/g, '\\"') + '"' : s;
+}
+
+function parseArgs(s) {
+  const out = [];
+  let cur = '';
+  let q = null;
+  let has = false;
+  for (const ch of String(s || '')) {
+    if (q) {
+      if (ch === q) q = null;
+      else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      q = ch;
+      has = true;
+    } else if (/\s/.test(ch)) {
+      if (cur || has) { out.push(cur); cur = ''; has = false; }
+    } else {
+      cur += ch;
+      has = true;
+    }
+  }
+  if (cur || has) out.push(cur);
+  return out;
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function fileSize(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+function stamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+}
+
+function updateMeta() {
+  const env = els.env.value;
+  const s = normPath(els.script.value);
+  const parts = [];
+  if (env) parts.push(envNameOf(env));
+  if (env) parts.push(joinPath(env, 'python.exe'));
+  if (s) parts.push(dirOf(s) || '.');
+  els.meta.textContent = parts.join(' · ');
+  els.meta.title = parts.join('\n');
+  els.env.title = env ? env + '\n' + joinPath(env, 'python.exe') : 'conda 环境';
+  refreshEnvHint();
+}
+
+/* ---------------- 事件绑定 ---------------- */
+
+els.run.addEventListener('click', () => run());
+els.stop.addEventListener('click', stopRun);
+els.clear.addEventListener('click', clearOut);
+els.pick.addEventListener('click', pickScript);
+els.refresh.addEventListener('click', () => loadEnvs());
+els.copy.addEventListener('click', copyOut);
+els.save.addEventListener('click', saveOut);
+els.send.addEventListener('click', sendStdin);
+
+els.env.addEventListener('change', () => {
+  const env = els.env.value;
+  if (!env) return;
+  CFG.lastEnv = env;
+  const p = normPath(els.script.value);
+  if (p) {
+    CFG.envMap = CFG.envMap || {};
+    CFG.envMap[p.toLowerCase()] = env;
+    trimMap(CFG.envMap, 200);
+  }
+  saveCfg();
+  updateMeta();
+});
+
+els.script.addEventListener('change', () => {
+  const p = normPath(els.script.value);
+  if (!p) return;
+  els.script.value = p;
+  const key = p.toLowerCase();
+  const env = CFG.envMap && CFG.envMap[key];
+  if (env) setEnvSelection(env);
+  const args = CFG.argsMap && CFG.argsMap[key];
+  if (args !== undefined) els.args.value = args;
+  checkScript(p, true);
+  updateMeta();
+});
+
+els.script.addEventListener('input', () => {
+  els.scriptState.textContent = '';
+  els.scriptState.className = 'state';
+  clearTimeout(statTimer);
+  statTimer = setTimeout(() => checkScript(normPath(els.script.value), false), 350);
+});
+
+els.args.addEventListener('change', () => {
+  const p = normPath(els.script.value);
+  if (!p) return;
+  const key = p.toLowerCase();
+  const args = String(els.args.value || '').trim();
+  CFG.argsMap = CFG.argsMap || {};
+  if (args) CFG.argsMap[key] = args;
+  else delete CFG.argsMap[key];
+  trimMap(CFG.argsMap, 200);
+  saveCfg();
+});
+
+els.recent.addEventListener('change', () => {
+  const p = els.recent.value;
+  els.recent.value = '';
+  if (p) applyScriptMemory(p);
+});
+
+els.stdin.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); sendStdin(); }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); run(); return; }
+  if (e.key === 'Escape' && running) { e.preventDefault(); stopRun(); }
+});
+
+async function sendStdin() {
+  if (!running) return;
+  const v = els.stdin.value;
+  if (v === '') return;
+  const r = await call('exec:stdin', { reqId: running.reqId, data: v + '\n' });
+  if (r && r.ok) {
+    push('› ' + v + '\n', 'in');
+    els.stdin.value = '';
+    stick = true;
+    if (CFG.autoScroll !== false) els.out.scrollTop = els.out.scrollHeight;
+  } else {
+    push('[stdin] 发送失败：' + ((r && r.error) || '进程不在') + '\n', 'err');
+  }
+}
+
+/* 页面刷新 / 关掉标签不杀进程：进程归宿主管，重开时 reattach 接上。
+   真要收尾就按「停止」，避免误杀跑了很久的训练。 */
+</script>
+<script>/* ---- 滚轮切便签栏：工具页是独立 iframe，wheel 事件到不了宿主，只能自己上报 ----
+ * 页面自己能滚的位置（日志框、列表、代码区）留给页面，滚到滚不动的地方才交给宿主切栏。
+ * 宿主把「滚轮切页」锁上时，滚轮全部还给页面，只关掉换栏。 */
+(function () {
+  var wheelLocked = false;
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.ns !== 'nanonote:host') return;
+    if (d.type === 'wheelLock') wheelLocked = !!d.on;
+    else if (d.type === 'result' && d.id === 'nn-wheel-lock') wheelLocked = !!d.value;
+  });
+  window.__nnWheelLocked = function () { return wheelLocked; };
+  try {
+    parent.postMessage({ ns: 'nanonote:tool', type: 'wheelLock', id: 'nn-wheel-lock' }, '*');
+  } catch (err) {}
+  function nnCanScroll(node, dy) {
+    while (node && node.nodeType === 1) {
+      var oy = window.getComputedStyle(node).overflowY;
+      if ((oy === 'auto' || oy === 'scroll' || oy === 'overlay') &&
+          node.scrollHeight > node.clientHeight + 2) {
+        var atTop = node.scrollTop <= 0;
+        var atBot = node.scrollTop + node.clientHeight >= node.scrollHeight - 2;
+        if (!((dy < 0 && atTop) || (dy > 0 && atBot))) return true;
+      }
+      if (node === document.documentElement) break;
+      node = node.parentElement;
+    }
+    return false;
+  }
+  window.addEventListener('wheel', function (e) {
+    if (wheelLocked || e.ctrlKey || !e.deltaY) return;
+    if (nnCanScroll(e.target || document.body, e.deltaY)) return;
+    e.preventDefault();
+    try {
+      parent.postMessage({ ns: 'nanonote:tool', type: 'wheel', dy: e.deltaY, mode: e.deltaMode || 0 }, '*');
+    } catch (err) {}
+  }, { passive: false });
+})();</script>
+</body>
+</html>
