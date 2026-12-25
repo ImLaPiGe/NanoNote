@@ -166,12 +166,26 @@ body.playing .badge.on::before{ animation:pulse 1.7s ease-in-out infinite; }
 }
 .now > .badge{ margin-top:0; }
 
+/* 封面 / 频谱挂件：有封面显示封面，没有则回落到频谱 */
+.art{
+  position:relative; display:flex; align-items:center; justify-content:center;
+  width:56px; height:56px; flex:none; border-radius:10px; overflow:hidden;
+  background:linear-gradient(180deg, rgba(233,242,236,.9), rgba(233,242,236,.45));
+  border:1px solid #dfece3; box-shadow:0 2px 8px rgba(63,122,86,.08);
+  transition:box-shadow .5s ease, border-color .5s ease;
+}
+body.playing .art{ box-shadow:0 3px 14px rgba(63,122,86,.16); border-color:#cfe4d6; }
+.art img{
+  position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;
+}
+.art img[hidden]{ display:none; }
+.art.has-cover .viz{ display:none; }
+.art.has-cover{ background:#ece8e1; border-color:#e1dcd2; }
+
 /* 频谱挂件：播放时竖条起伏，暂停时定住变淡 */
 .viz{
   display:flex; align-items:center; justify-content:center; gap:2.5px;
-  width:34px; height:34px; flex:none; border-radius:8px;
-  background:linear-gradient(180deg, rgba(233,242,236,.9), rgba(233,242,236,.45));
-  border:1px solid #dfece3;
+  width:100%; height:100%; border-radius:0;
 }
 .viz i{
   width:3px; height:16px; border-radius:2px; transform-origin:50% 50%;

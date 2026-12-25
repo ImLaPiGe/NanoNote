@@ -31,6 +31,8 @@ let baseAt = 0;                // 锚点对应的 performance.now()
 let durMs = 0;
 
 let lastTitle = '';
+let coverKey = '';              // 当前封面对应的歌名+歌手，避免每次轮询重复拉图
+let coverSeq = 0;               // 切歌时作废旧请求，防止上一首封面晚到覆盖新歌
 let lineCache = [];            // [{ time_ms, text }]
 let curLineIdx = -2;
 let lyricEmpty = '—';          // 没歌词时歌词区中央显示什么
@@ -189,6 +191,13 @@ function applyStatus(s) {
   $('title').textContent = title;
   $('artist').textContent = [s.artist, s.album].filter(Boolean).join(' · ') || '—';
 
+  // 切歌/首次拿到歌名时拉一次封面；同首歌轮询不重复请求
+  const ck = (s.title || '') + '\u0000' + (s.artist || '');
+  if (ck !== coverKey) {
+    coverKey = ck;
+    loadCover(s.title || '', s.artist || '');
+  }
+
   playing = !!s.playing;
   // 韵动灯光的总开关：播放时呼吸/跳动/流光，暂停时全部静下来
   document.body.classList.toggle('playing', playing);
@@ -218,6 +227,38 @@ function applyStatus(s) {
     needFull = true;
     loadLyrics();
   }
+}
+
+/* ---------------- 封面（内核 /cover 返回图片，经宿主 base64 传回） ---------------- */
+
+async function loadCover(title, artist) {
+  const seq = ++coverSeq;
+  const art = $('art');
+  const img = $('cover');
+  img.hidden = true;
+  img.removeAttribute('src');
+  art.classList.remove('has-cover');
+  if (!title) return;
+
+  try {
+    const url = 'http://127.0.0.1:' + curPort() + '/cover?title=' + encodeURIComponent(title)
+      + '&artist=' + encodeURIComponent(artist || '');
+    const r = await call('http', { url, method: 'GET', encoding: 'base64', timeout: 10000 });
+    if (seq !== coverSeq) return;
+    if (!r || r.ok !== true || !r.base64) return;   // 搜不到封面就保留频谱占位
+    const ct = String((r.headers && r.headers['content-type']) || 'image/jpeg').split(';')[0];
+    img.onload = () => {
+      if (seq !== coverSeq) return;
+      img.hidden = false;
+      art.classList.add('has-cover');
+    };
+    img.onerror = () => {
+      if (seq !== coverSeq) return;
+      img.hidden = true;
+      art.classList.remove('has-cover');
+    };
+    img.src = 'data:' + ct + ';base64,' + r.base64;
+  } catch (e) { /* 封面失败不影响播放控制 */ }
 }
 
 /* ---------------- 歌词（本地按进度定位，不额外请求） ---------------- */

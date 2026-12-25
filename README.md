@@ -29,7 +29,7 @@
 
 | 工具 | 说明 |
 |---|---|
-| `kugou` | 控制应用宝模拟器里的酷狗概念版：播放/切歌/进度/歌词同步，内核源码在 `tools/kugou/core/src`（MIT） |
+| `kugou` | 控制应用宝模拟器里的酷狗概念版：播放/切歌/进度/歌词同步/歌曲封面，内核源码在 `tools/kugou/core/src`（MIT，独立仓库 [KugouCore](https://github.com/ImLaPiGe/KugouCore)） |
 | `serial` | 串口监视与收发，内核 `tools/serial/serial_core.exe`，带 128MB 环形日志 |
 | `python-runner` | 挂一条命令跑 Python 脚本并看流式输出 |
 | `keil` | Keil 相关快捷助手 |

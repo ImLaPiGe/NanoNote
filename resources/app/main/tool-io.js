@@ -132,13 +132,19 @@ function toolHttp(url, opts, depth, done) {
       if (size <= 4 * 1024 * 1024) chunks.push(c);
     });
     res.on('end', () => {
-      done({
+      const out = {
         ok: code >= 200 && code < 400, status: code,
         headers: res.headers, size,
-        // 响应超过 4MB 时 text 是被截断的：如实标出来，调用方别把半截 JSON 当成数据
-        truncated: size > 4 * 1024 * 1024,
-        text: Buffer.concat(chunks).toString('utf8')
-      });
+        // 响应超过 4MB 时内容是被截断的：如实标出来，调用方别把半截 JSON 当成数据
+        truncated: size > 4 * 1024 * 1024
+      };
+      if (opts && opts.encoding === 'base64') {
+        // 二进制响应（封面图等）按 base64 回传，工具页可直接拼成 data: URL
+        out.base64 = Buffer.concat(chunks).toString('base64');
+      } else {
+        out.text = Buffer.concat(chunks).toString('utf8');
+      }
+      done(out);
     });
   });
   req.setTimeout(Math.max(1000, Math.min(60000, Number(opts && opts.timeout) || 15000)), () => {

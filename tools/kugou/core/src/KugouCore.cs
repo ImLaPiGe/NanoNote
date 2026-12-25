@@ -31,6 +31,7 @@ namespace KugouCore
 
         public static readonly string BaseDir = AppDomain.CurrentDomain.BaseDirectory;
         public static readonly string CacheDir = Path.Combine(BaseDir, "歌词缓存");
+        public static readonly string CoverDir = Path.Combine(BaseDir, "封面缓存");
 
         public static readonly string[] StateNames = new string[] {
             "none", "stopped", "paused", "playing", "fast_forwarding", "rewinding",
@@ -751,6 +752,42 @@ namespace KugouCore
             return arr[0] as Dictionary<string, object>;
         }
 
+        // 搜索结果里的 trans_param.union_cover 是模板地址：http://imge.kugou.com/stdmusic/{size}/...
+        public static string FindCoverUrl(string title, string artist)
+        {
+            Dictionary<string, object> hit = SearchSong(title, artist);
+            if (hit == null) return null;
+            var tp = Field(hit, "trans_param") as Dictionary<string, object>;
+            string u = Str(Field(tp, "union_cover"));
+            if (u.Length == 0) return null;
+            u = u.Replace("{size}", "400");
+            if (u.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                u = "https://" + u.Substring(7);
+            return u;
+        }
+
+        public static byte[] DownloadBytes(string url)
+        {
+            var req = (HttpWebRequest)WebRequest.Create(url);
+            req.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)";
+            req.Timeout = Cfg.HttpTimeoutMs;
+            req.ReadWriteTimeout = Cfg.HttpTimeoutMs;
+            req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+            using (var resp = (HttpWebResponse)req.GetResponse())
+            using (Stream s = resp.GetResponseStream())
+            using (var ms = new MemoryStream())
+            {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = s.Read(buf, 0, buf.Length)) > 0)
+                {
+                    ms.Write(buf, 0, n);
+                    if (ms.Length > 4 * 1024 * 1024) throw new CoreException("封面文件过大");
+                }
+                return ms.ToArray();
+            }
+        }
+
         public static Dictionary<string, object> Fetch(string title, string artist, bool useCache, out string cachePath)
         {
             cachePath = "";
@@ -904,6 +941,46 @@ namespace KugouCore
             }
             string cachePath;
             return Lyrics.Fetch(title, artist, useCache, out cachePath);
+        }
+
+        public static byte[] CoverOf(string title, string artist, bool useCache, out string contentType)
+        {
+            contentType = "image/jpeg";
+            if (string.IsNullOrEmpty(title))
+            {
+                Session s = Session.Read();
+                title = s.Title;
+                artist = s.Artist;
+            }
+            if (string.IsNullOrEmpty(title))
+                throw new CoreException("当前没有可识别的歌曲，无法获取封面");
+
+            try { if (!Directory.Exists(Cfg.CoverDir)) Directory.CreateDirectory(Cfg.CoverDir); } catch { }
+            string safe = Regex.Replace(((artist ?? "") + " - " + title).Trim(' ', '-'), "[\\\\/:*?\"<>|]", "_");
+            if (safe.Length > 120) safe = safe.Substring(0, 120);
+            string cachePath = Path.Combine(Cfg.CoverDir, safe + ".jpg");
+
+            byte[] bytes = null;
+            if (useCache && File.Exists(cachePath))
+            {
+                try { bytes = File.ReadAllBytes(cachePath); }
+                catch { bytes = null; }
+            }
+            if (bytes == null)
+            {
+                string url = Lyrics.FindCoverUrl(title, artist);
+                if (string.IsNullOrEmpty(url)) throw new CoreException("酷狗曲库未找到歌曲封面: " + title);
+                bytes = Lyrics.DownloadBytes(url);
+                try { File.WriteAllBytes(cachePath, bytes); } catch { }
+            }
+            if (bytes == null || bytes.Length < 3)
+                throw new CoreException("封面数据为空: " + title);
+
+            // 按文件头判断真实类型（酷狗绝大多数是 jpg，也兼容 png）
+            if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E) contentType = "image/png";
+            else if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) contentType = "image/gif";
+            else contentType = "image/jpeg";
+            return bytes;
         }
 
         public static Dictionary<string, object> CurrentLine(long offsetMs, bool useCache)
@@ -1151,6 +1228,13 @@ namespace KugouCore
                 long off = 0;
                 long.TryParse(GetQuery(query, "offset"), out off);
                 return Api.CurrentLine(off, GetQuery(query, "nocache") != "1");
+            }
+            if (p == "/cover")
+            {
+                string ct;
+                byte[] img = Api.CoverOf(GetQuery(query, "title"), GetQuery(query, "artist"), GetQuery(query, "nocache") != "1", out ct);
+                ctype = ct;
+                return img;
             }
             throw new CoreException("未知接口: " + path);
         }

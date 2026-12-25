@@ -130,7 +130,8 @@ async function toolHandle(frame, d) {
     } else if (t === 'http') {
       value = await api.httpFetch({
         url: d.url, method: d.method || 'GET',
-        headers: d.headers || {}, body: d.body, timeout: d.timeout
+        headers: d.headers || {}, body: d.body, timeout: d.timeout,
+        encoding: d.encoding
       });
     } else if (t === 'notes:list') {
       value = toolNoteList(d.scope === 'all' ? 'all' : 'active');
