@@ -203,6 +203,37 @@ namespace KugouCore
             string env = Environment.GetEnvironmentVariable("KUGOU_ADB");
             if (!string.IsNullOrEmpty(env) && File.Exists(env)) return env;
 
+            // 手机 / 新版 Android 需要较新的 adb；有 platform-tools 时优先用它
+            var preferred = new List<string>();
+            try { preferred.Add(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "adb.exe")); } catch { }
+            // 正在运行的 adb server 自带客户端路径最好用（例如用户已用新版 platform-tools 启动）
+            try
+            {
+                foreach (Process ap in Process.GetProcessesByName("adb"))
+                {
+                    try
+                    {
+                        string p = ap.MainModule.FileName;
+                        if (!string.IsNullOrEmpty(p) && File.Exists(p)) preferred.Add(p);
+                    }
+                    catch { }
+                    finally { try { ap.Dispose(); } catch { } }
+                }
+            }
+            catch { }
+            try
+            {
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrEmpty(local)) preferred.Add(Path.Combine(local, @"Android\Sdk\platform-tools\adb.exe"));
+            }
+            catch { }
+            preferred.Add(@"C:\platform-tools\adb.exe");
+            preferred.Add(@"D:\platform-tools\adb.exe");
+            foreach (string p in preferred)
+            {
+                if (File.Exists(p)) return p;
+            }
+
             var roots = new List<string>();
             try
             {
@@ -279,21 +310,25 @@ namespace KugouCore
 
         static readonly object SerialSync = new object();
 
-        /// <summary>从 adb devices 的输出里挑一个在线模拟器串号（优先 prefer）；没有返回 null</summary>
+        /// <summary>从 adb devices 里挑在线设备：优先应用宝模拟器 127.0.0.1:*，没有模拟器时回退到 USB 手机</summary>
         static string PickLocalDevice(string devicesOut, string prefer)
         {
             string first = null;
+            string usbFirst = null;
             if (string.IsNullOrEmpty(devicesOut)) return null;
             foreach (string raw in devicesOut.Split('\n'))
             {
                 string[] parts = raw.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length < 2) continue;
-                if (!parts[0].StartsWith("127.0.0.1:", StringComparison.Ordinal)) continue;
                 if (parts[1] != "device") continue;
+                bool local = parts[0].StartsWith("127.0.0.1:", StringComparison.Ordinal);
+                bool usb = !parts[0].StartsWith("emulator-", StringComparison.Ordinal);
+                if (!local && !usb) continue;
                 if (prefer != null && parts[0] == prefer) return prefer;
-                if (first == null) first = parts[0];
+                if (local && first == null) first = parts[0];
+                if (usb && usbFirst == null) usbFirst = parts[0];
             }
-            return first;
+            return first ?? usbFirst;
         }
 
         /// <summary>列出应用宝引擎进程（Androws / AndrowsVm）正在监听的端口——adb 调试口就在里面</summary>
@@ -468,8 +503,9 @@ namespace KugouCore
         }
 
         // 注意：切歌过渡期酷狗可能上报 position=-1（未知），必须允许负号，否则整条状态解析失败
+        // 兼容 Android 13（state=3）和 Android 17（state=PLAYING(3)）两种 dumpsys 输出
         public static readonly Regex ReState = new Regex(
-            @"state=PlaybackState \{state=(-?\d+), position=(-?\d+).*?speed=([\d.]+), updated=(\d+), actions=(\d+)",
+            @"state=PlaybackState \{state=(?:[A-Za-z_]+)?\(?(-?\d+)\)?, position=(-?\d+).*?speed=([\d.]+), updated=(\d+), actions=(\d+)",
             RegexOptions.Compiled);
         public static readonly Regex ReDesc = new Regex(@"description=([^\r\n]*)", RegexOptions.Compiled);
         public static readonly Regex ReActive = new Regex(@"active=(true|false)", RegexOptions.Compiled);
