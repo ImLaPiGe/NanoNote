@@ -1,4 +1,4 @@
-﻿// 酷狗概念版控制内核（应用宝电脑版 / Androws 引擎）—— C# 单文件原生实现
+﻿// 酷狗概念版控制内核（ADB 通道：应用宝模拟器 / Android 手机）—— C# 单文件原生实现
 // 编译: csc /nologo /target:exe /optimize+ /codepage:65001 /r:System.Web.Extensions.dll /out:KugouCore.exe KugouCore.cs
 // 运行: KugouCore.exe status|play|pause|toggle|next|previous|stop|seek|lyrics|current-line|health|server
 using System;
@@ -19,8 +19,9 @@ namespace KugouCore
     // ============================================================ 配置
     internal static class Cfg
     {
-        // 应用宝引擎每次启动会挑一个空闲端口做 adb 调试口（常见 5555，被占就换别的），
-        // 所以串号不能写死：运行期由 Adb.DiscoverSerial() 动态发现；设了 KUGOU_SERIAL 则固定用它
+        // 应用宝模拟器每次启动会挑一个空闲端口做 adb 调试口（常见 5555，被占就换别的），
+        // 手机则显示为 USB 串号；所以串号不能写死：运行期由 Adb.DiscoverSerial() 动态发现，
+        // 设了 KUGOU_SERIAL 则固定用它
         static readonly string EnvSerial = Environment.GetEnvironmentVariable("KUGOU_SERIAL");
         public static string Serial = string.IsNullOrEmpty(EnvSerial) ? "127.0.0.1:5555" : EnvSerial;
         public static readonly bool SerialLocked = !string.IsNullOrEmpty(EnvSerial);
@@ -270,7 +271,7 @@ namespace KugouCore
                 }
             }
             if (hits.Count == 0)
-                throw new CoreException("未找到应用宝电脑版引擎的 adb.exe，请确认应用宝已安装；也可用环境变量 KUGOU_ADB 指定 adb.exe 完整路径");
+                throw new CoreException("未找到 adb.exe：请安装应用宝电脑版，或把 platform-tools 里的 adb.exe 放到程序同目录；也可用环境变量 KUGOU_ADB 指定完整路径");
             hits.Sort(StringComparer.OrdinalIgnoreCase);
             return hits[hits.Count - 1];
         }
@@ -528,7 +529,7 @@ namespace KugouCore
 
             string block = ExtractBlock(dumpsys);
             if (block == null)
-                throw new CoreException("未发现酷狗概念版的媒体会话，请先在应用宝中打开酷狗概念版并播放一次歌曲");
+                throw new CoreException("未发现酷狗概念版的媒体会话，请先在设备（模拟器或手机）上打开酷狗概念版并播放一次歌曲");
 
             Match m = ReState.Match(block);
             if (m.Success)
@@ -1274,7 +1275,7 @@ namespace KugouCore
                 d["lang"] = "csharp-native";
                 d["channel"] = "adb";
                 d["serial"] = Cfg.Serial;
-                if (!ok) d["error"] = "调试通道未就绪，请确认应用宝电脑版正在运行且酷狗概念版已打开、开发者模式已开启（adb 调试）";
+                if (!ok) d["error"] = "调试通道未就绪，请确认模拟器或手机已通过 ADB 连接且已授权，酷狗概念版已打开并播放过歌曲";
                 return d;
             }
             bool full = GetQuery(query, "full") == "1";
