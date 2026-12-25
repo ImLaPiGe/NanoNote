@@ -760,7 +760,7 @@ namespace KugouCore
             var tp = Field(hit, "trans_param") as Dictionary<string, object>;
             string u = Str(Field(tp, "union_cover"));
             if (u.Length == 0) return null;
-            u = u.Replace("{size}", "400");
+            u = u.Replace("{size}", "1000");
             if (u.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
                 u = "https://" + u.Substring(7);
             return u;
@@ -958,7 +958,7 @@ namespace KugouCore
             try { if (!Directory.Exists(Cfg.CoverDir)) Directory.CreateDirectory(Cfg.CoverDir); } catch { }
             string safe = Regex.Replace(((artist ?? "") + " - " + title).Trim(' ', '-'), "[\\\\/:*?\"<>|]", "_");
             if (safe.Length > 120) safe = safe.Substring(0, 120);
-            string cachePath = Path.Combine(Cfg.CoverDir, safe + ".jpg");
+            string cachePath = Path.Combine(Cfg.CoverDir, safe + "-1000.jpg");
 
             byte[] bytes = null;
             if (useCache && File.Exists(cachePath))
