@@ -24,5 +24,6 @@ __pycache__/
 /_backups/
 /_backup/
 
-# 酷狗歌词缓存（运行时生成）
+# 酷狗歌词/封面缓存（运行时生成）
 tools/kugou/core/歌词缓存/
+tools/kugou/core/封面缓存/
