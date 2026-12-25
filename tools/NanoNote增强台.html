@@ -1399,9 +1399,15 @@ with socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler) as httpd:
       }
       if (ui.searchTimer) clearTimeout(ui.searchTimer);
       ui.searchTimer = setTimeout(function () {
-        request('/api/search?q=' + enc(q)).then(function (data) {
+        request('/api/search?q=' + enc(q) + '&scope=notes').then(function (data) {
           if (ui.query !== q) return;
-          ui.results = Array.isArray(data) ? data : [];
+          var items = data && Array.isArray(data.items) ? data.items : [];
+          ui.results = items.filter(function (r) { return r && r.type === 'note'; }).map(function (r) {
+            return {
+              board: { id: r.boardId, name: r.boardName },
+              note: { id: r.id, text: r.text, checked: !!r.checked, meta: r.meta || {} }
+            };
+          });
           render();
         }).catch(function (e) {
           toast('搜索失败：' + e.message, true);

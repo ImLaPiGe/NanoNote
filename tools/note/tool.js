@@ -136,16 +136,25 @@ async function apiRaw(path, method, body, timeout) {
   if (!r.ok) return { ok: false, error: r.error || 'http-fail' };
   const v = r.value || {};
   /* 宿主的 http 桥接不解析 body：{ ok, status, headers, size, text }，
-   * 真正的 JSON 在 text 里。 */
+   * 真正的 JSON 在 text 里。错误响应也带 JSON（HTTP 4xx/5xx），先解出来再判。 */
   let data = (v.data !== undefined && v.data !== null) ? v.data : v.text;
   if (typeof data === 'string') {
-    try { data = JSON.parse(data); } catch (e) { return { ok: false, error: 'bad-json', value: v }; }
+    try { data = JSON.parse(data); } catch (e) {
+      if (!v.ok) return { ok: false, error: 'http-' + (v.status || 'fail'), status: v.status };
+      return { ok: false, error: 'bad-json', value: v };
+    }
   }
   if (data && typeof data === 'object') {
-    if (data.ok === false) return { ok: false, error: data.error || 'api-error', value: data };
-    if (data.data !== undefined) return { ok: true, data: data.data };
+    if (data.ok === false) {
+      const o = { ok: false, error: data.error || 'api-error', status: v.status, value: data };
+      if (data.hint) o.hint = data.hint;
+      return o;
+    }
+    if (!v.ok) return { ok: false, error: 'http-' + (v.status || 'fail'), status: v.status, value: data };
+    if (data.data !== undefined) return { ok: true, data: data.data, status: v.status };
   }
-  return { ok: true, data: data };
+  if (!v.ok) return { ok: false, error: 'http-' + (v.status || 'fail'), status: v.status, value: data };
+  return { ok: true, data: data, status: v.status };
 }
 
 function samePath(a, b) {

@@ -22,8 +22,11 @@ curl.exe -s -X POST http://127.0.0.1:7719/api/notify `
 curl.exe -s "http://127.0.0.1:7719/api/notify?limit=20"
 ```
 
-- `GET /api/notify?since=&limit=` → `{ok, unread, total, items:[{id,ico,tag,message,at,read}]}`
-- `POST /api/notify/read` `{ids:[...]}` 或 `{all:true}`
-- `POST /api/notify/clear`
+所有接口统一返回 `{"ok":true,"data":...}`，失败返回 `{"ok":false,"error":"...","hint?":"..."}` 并配对应 HTTP 状态码（缺 `message` 为 400）。
+
+- `GET /api/notify?since=&limit=` → `data: { unread, total, items:[{id,ico,tag,message,at,read}], limit, truncated }`
+- `POST /api/notify` → `data: { item, unread }`
+- `POST /api/notify/read` `{ids:[...]}` 或 `{all:true}` → `data: { changed, unread }`
+- `POST /api/notify/clear` → `data: { unread: 0, total: 0 }`
 
 数据落在 `data\notify.json`，最多留 300 条。

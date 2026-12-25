@@ -78,7 +78,7 @@ check('POST /api/redo', rd.get('ok'), rd.get('error'))
 
 # 9) 全库搜索（工具的搜索栏）
 s = req('GET', '/api/search?q=%E5%B7%A5%E5%85%B7&scope=all&limit=20')
-check('GET /api/search scope=all', s.get('ok') and 'items' in s, s.get('error'))
+check('GET /api/search scope=all', s.get('ok') and 'items' in (s.get('data') or {}), s.get('error'))
 
 # 10) 建栏 / 改栏名（工具的便签栏管理）
 nb = req('POST', '/api/boards', {'name': 'MEMO_BOARD_TMP'})

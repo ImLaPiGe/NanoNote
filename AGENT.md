@@ -86,7 +86,7 @@ assert GET /api/el/errors?clear=1 .data.items == []
 
 ## 9. 错误码怎么处置
 
-先读 `hint`，那就是下一步动作。`need-sel` 补 `sel`；`bad-selector` 换 `map` 给的 `path`；`not-found` 重新 `map`/`tree` 或用「容器 + index」；`not-visible` 先点开父级面板、确需盲点加 `force`；`needs-force` 先问人；`timeout` 加 `timeout` 或先触发渲染；`fn-not-allowed` 改用 click/input 或从 `allowed` 里挑；`fn-missing` 换等价 UI 操作；`bad-op` 查 `do` 的 `op`；`need-key`/`need-code`/`need-steps` 是参数没给。
+先读 `hint`，那就是下一步动作。HTTP 层统一返回 `{ok:true,data}` / `{ok:false,error,detail?,hint?}`，错误带 4xx/5xx 状态码；`el` 的附加信息（如 `sel`、`count`）收进了 `detail`。`need-sel` 补 `sel`；`bad-selector` 换 `map` 给的 `path`；`not-found` 重新 `map`/`tree` 或用「容器 + index」；`not-visible` 先点开父级面板、确需盲点加 `force`；`needs-force` 先问人；`timeout` 加 `timeout` 或先触发渲染；`fn-not-allowed` 改用 click/input 或从 `detail.allowed` 里挑；`fn-missing` 换等价 UI 操作；`bad-op` 查 `do` 的 `op`；`need-key`/`need-code`/`need-steps` 是参数没给。
 
 `/api/el/*` 还有两个包一层的外错：`code-too-long` 是 `eval` 的 `code` 超 200000 字符，拆成几段发；`el-failed` 是 `el` 分支内部抛了异常，异常原文在 `detail`，先看 `detail` 再看 `/api/el/logs`，别重试同一条。数据接口的错（`bad-scope` / `board-not-found` / `no-board` / `note-not-found` / `not-in-bucket`）见 `tools/_docs/02-接口参考.md` §5.1。
 

@@ -277,13 +277,18 @@ async function apiRaw(path, method, body, timeout) {
   const v = r.value || {};
   let data = (v.data !== undefined && v.data !== null) ? v.data : v.text;
   if (typeof data === 'string') {
-    try { data = JSON.parse(data); } catch (e) { return { ok: false, error: 'bad-json', value: v }; }
+    try { data = JSON.parse(data); } catch (e) {
+      if (!v.ok) return { ok: false, error: 'http-' + (v.status || 'fail'), status: v.status };
+      return { ok: false, error: 'bad-json', value: v };
+    }
   }
   if (data && typeof data === 'object') {
-    if (data.ok === false) return { ok: false, error: data.error || 'api-error', value: data };
-    if (data.data !== undefined) return { ok: true, data: data.data };
+    if (data.ok === false) return { ok: false, error: data.error || 'api-error', status: v.status, value: data };
+    if (!v.ok) return { ok: false, error: 'http-' + (v.status || 'fail'), status: v.status, value: data };
+    if (data.data !== undefined) return { ok: true, data: data.data, status: v.status };
   }
-  return { ok: true, data };
+  if (!v.ok) return { ok: false, error: 'http-' + (v.status || 'fail'), status: v.status, value: data };
+  return { ok: true, data: data, status: v.status };
 }
 
 async function probePort() {
@@ -306,9 +311,10 @@ async function loadToken() {
 
 async function loadBoards() {
   const r = await apiRaw('/api/boards', 'GET', null, 8000);
-  if (!r.ok || !Array.isArray(r.data)) return;
+  const list = r.ok && r.data && Array.isArray(r.data.items) ? r.data.items : null;
+  if (!list) return;
   /* 工具页自己的栏（inst 就是栏 id）不能放便签，先剔掉 */
-  boards = r.data.filter((b) => b.id !== INST);
+  boards = list.filter((b) => b.id !== INST);
   let active = '';
   try {
     const st = await apiRaw('/api/state', 'GET', null, 8000);

@@ -1,12 +1,46 @@
 'use strict';
 
+/* 统一响应契约：
+ *   成功：{ ok:true, data }
+ *   失败：{ ok:false, error, detail?, hint? }（HTTP 状态码由 main.js 按 error 映射）
+ * 列表类 data 统一为 { items, total, limit?, truncated? }。 */
+function apiErr(code, detail, hint) {
+  const o = { ok: false, error: String(code || 'api-error') };
+  if (detail !== undefined) o.detail = detail;
+  if (hint) o.hint = String(hint);
+  return o;
+}
+
+function apiList(items, extra) {
+  const arr = Array.isArray(items) ? items : [];
+  const o = { items: arr, total: arr.length };
+  if (extra && typeof extra === 'object') Object.assign(o, extra);
+  return o;
+}
+
+function apiElResult(v) {
+  if (!v || typeof v !== 'object') return apiErr('el-failed', v);
+  if (v.ok === true) return { ok: true, data: v.data === undefined ? null : v.data };
+  const o = { ok: false, error: String(v.error || 'el-failed') };
+  if (v.hint) o.hint = String(v.hint);
+  const extras = {};
+  for (const k of Object.keys(v)) {
+    if (k !== 'ok' && k !== 'error' && k !== 'hint' && k !== 'detail') extras[k] = v[k];
+  }
+  const hasExtras = Object.keys(extras).length > 0;
+  if (v.detail !== undefined && hasExtras) o.detail = Object.assign({ value: v.detail }, extras);
+  else if (v.detail !== undefined) o.detail = v.detail;
+  else if (hasExtras) o.detail = extras;
+  return o;
+}
+
 async function handleApi(req) {
   const method = String(req.method || 'GET').toUpperCase();
   let u;
-  try { u = new URL(String(req.path || '/'), 'http://127.0.0.1'); } catch (e) { return { ok: false, error: 'bad-url' }; }
+  try { u = new URL(String(req.path || '/'), 'http://127.0.0.1'); } catch (e) { return apiErr('bad-url'); }
 
   const seg = u.pathname.split('/').filter(Boolean);
-  if (!seg.length || seg[0] !== 'api') return { ok: false, error: 'not-found' };
+  if (!seg.length || seg[0] !== 'api') return apiErr('not-found');
   const q = u.searchParams;
   const body = (req.body && typeof req.body === 'object') ? req.body : {};
   const r = seg.slice(1);
@@ -16,14 +50,16 @@ async function handleApi(req) {
 
   // ---- el：元素级 UI 调试接口（api/el.js） ----
   if (res === 'el') {
-    try { return await handleEl(method, r.slice(1), q, body); }
-    catch (e) { return { ok: false, error: 'el-failed', detail: String((e && e.message) || e) }; }
+    try { return apiElResult(await handleEl(method, r.slice(1), q, body)); }
+    catch (e) { return apiErr('el-failed', String((e && e.message) || e)); }
   }
 
   // ---- 全局 ----
   if (res === 'state' && method === 'GET') return { ok: true, data: stateOut() };
 
   if (res === 'meta' && method === 'GET') {
+    let dataDir = '';
+    try { dataDir = String(await api.dataDir() || ''); } catch (e) {}
     return {
       ok: true,
       data: {
@@ -32,7 +68,7 @@ async function handleApi(req) {
         notes: boards.reduce((s, b) => s + b.notes.length, 0),
         archive: archive.length,
         trash: trash.length,
-        dataDir: 'E:\\Copy_LAPIGE\\NanoNote\\data'
+        dataDir
       }
     };
   }
@@ -40,57 +76,53 @@ async function handleApi(req) {
   if (res === 'undo' && method === 'POST') { undo(); return { ok: true, data: stateOut() }; }
   if (res === 'redo' && method === 'POST') { redo(); return { ok: true, data: stateOut() }; }
 
-  if (res === 'archive' && method === 'GET') return { ok: true, data: archive.map(bucketOut) };
-  if (res === 'trash' && method === 'GET') return { ok: true, data: trash.map(bucketOut) };
+  if (res === 'archive' && method === 'GET') return { ok: true, data: apiList(archive.map(bucketOut)) };
+  if (res === 'trash' && method === 'GET') return { ok: true, data: apiList(trash.map(bucketOut)) };
 
   if (res === 'search' && method === 'GET') {
     const rawQ = String(q.get('q') || '');
     const kw = rawQ.trim().toLowerCase();
     const scopeRaw = String(q.get('scope') || '').trim().toLowerCase();
-
-    // 老调用方：不带 scope 就是老行为，只有便签正文 + {board, note}
-    if (!scopeRaw) {
-      if (!kw) return { ok: true, data: [] };
-      const out = [];
-      for (const b of boards) {
-        for (const n of b.notes) {
-          if (n.text.toLowerCase().indexOf(kw) >= 0) out.push({ board: { id: b.id, name: b.name }, note: noteOut(n) });
-        }
-      }
-      return { ok: true, data: out };
-    }
-
-    // 新调用方：scope=all|notes|archive|trash|boardName，多词 AND，带 limit
     const scope = scopeRaw === 'board' ? 'boardName'
       : (scopeRaw === 'notes' || scopeRaw === 'note') ? 'notes'
       : (scopeRaw === 'archive' || scopeRaw === 'arch') ? 'archive'
       : (scopeRaw === 'trash') ? 'trash'
       : (scopeRaw === 'boardname' || scopeRaw === 'boards') ? 'boardName'
-      : (scopeRaw === 'all') ? 'all' : '';
-    if (!scope) return { ok: false, error: 'bad-scope', hint: 'scope=all|notes|archive|trash|boardName' };
+      : (scopeRaw === 'all' || !scopeRaw) ? 'all' : '';
+    if (!scope) return apiErr('bad-scope', { scope: scopeRaw }, 'scope=all|notes|archive|trash|boardName');
 
     const limRaw = Number(q.get('limit'));
     const limit = Math.max(1, Math.min(500, Number.isFinite(limRaw) && limRaw > 0 ? Math.round(limRaw) : 50));
     const tokens = kw.split(/\s+/).filter(Boolean);
-    if (!tokens.length) return { ok: true, q: rawQ, scope, total: 0, limit, truncated: false, items: [] };
+    if (!tokens.length) {
+      return { ok: true, data: { q: rawQ, scope, items: [], total: 0, limit, truncated: false } };
+    }
 
     const items = apSearchItems(tokens, scope).sort((a, b) => b.score - a.score);
     const total = items.length;
-    return { ok: true, q: rawQ, scope, total, limit, truncated: total > limit, items: items.slice(0, limit) };
+    return { ok: true, data: { q: rawQ, scope, items: items.slice(0, limit), total, limit, truncated: total > limit } };
   }
 
   if (res === 'clipboard') {
-    if (method === 'GET') return { ok: true, data: await api.paste() };
-    if (method === 'POST') { await api.copy(String(body.text == null ? '' : body.text)); return { ok: true }; }
+    if (method === 'GET') {
+      const v = await api.paste();
+      const text = typeof v === 'string' ? v : String((v && v.text) || '');
+      return { ok: true, data: { text } };
+    }
+    if (method === 'POST') {
+      const text = String(body.text == null ? '' : body.text);
+      await api.copy(text);
+      return { ok: true, data: { copied: true, length: text.length } };
+    }
   }
 
   if (res === 'plugins') {
     let list = [];
     try { list = await api.pluginsGet(); } catch (e) { list = []; }
-    if (method === 'GET') return { ok: true, data: list };
+    if (method === 'GET') return { ok: true, data: apiList(list) };
     if (method === 'POST') {
       const url = String(body.url || '').trim();
-      if (!/^https?:\/\//i.test(url)) return { ok: false, error: 'bad-url' };
+      if (!/^https?:\/\//i.test(url)) return apiErr('bad-url', { url });
       const item = {
         id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
         name: String(body.name || '插件').slice(0, 20),
@@ -102,14 +134,14 @@ async function handleApi(req) {
     }
     if (method === 'DELETE' && id) {
       try { list = await api.pluginsSet(list.filter((x) => x.id !== id)); } catch (e) {}
-      return { ok: true, data: list };
+      return { ok: true, data: apiList(list) };
     }
   }
 
   // ---- 便签栏 ----
   if (res === 'boards') {
     if (!id) {
-      if (method === 'GET') return { ok: true, data: boards.map((b) => ({ id: b.id, name: b.name, count: b.notes.length })) };
+      if (method === 'GET') return { ok: true, data: apiList(boards.map((b) => ({ id: b.id, name: b.name, count: b.notes.length }))) };
       if (method === 'POST') {
         const b = addBoard();
         if (body.name) { b.name = String(body.name); renderTabs(); save(); }
@@ -117,7 +149,7 @@ async function handleApi(req) {
       }
     }
     const b = boardOf(id);
-    if (!b) return { ok: false, error: 'board-not-found' };
+    if (!b) return apiErr('board-not-found', { id });
     if (act === 'activate' && method === 'POST') { switchBoard(id); return { ok: true, data: { activeId } }; }
     if (method === 'PATCH') {
       if (typeof body.name === 'string' && body.name.trim()) {
@@ -128,9 +160,9 @@ async function handleApi(req) {
       return { ok: true, data: { id: b.id, name: b.name } };
     }
     if (method === 'DELETE') {
-      if (boards.length <= 1) return { ok: false, error: 'last-board' };
+      if (boards.length <= 1) return apiErr('last-board', { id });
       removeBoard(id);
-      return { ok: true };
+      return { ok: true, data: { id, deleted: true } };
     }
   }
 
@@ -151,13 +183,14 @@ async function handleApi(req) {
       if (method === 'GET') {
         const wantBoard = String(q.get('board') || '');
         const b = boardStrict(wantBoard);
-        if (!b) return { ok: false, error: wantBoard ? 'board-not-found' : 'no-board', board: wantBoard || null };
-        return { ok: true, data: { board: { id: b.id, name: b.name }, notes: b.notes.map(noteOut) } };
+        if (!b) return apiErr(wantBoard ? 'board-not-found' : 'no-board', { board: wantBoard || null });
+        const items = b.notes.map(noteOut);
+        return { ok: true, data: { board: { id: b.id, name: b.name }, items, total: items.length } };
       }
       if (method === 'POST') {
         const wantBoard = body.board == null ? '' : String(body.board);
         const b = boardStrict(wantBoard);
-        if (!b) return { ok: false, error: wantBoard ? 'board-not-found' : 'no-board', board: wantBoard || null };
+        if (!b) return apiErr(wantBoard ? 'board-not-found' : 'no-board', { board: wantBoard || null });
         const text = String(body.text == null ? '' : body.text);
         let n;
         if (b.id === activeId) {
@@ -177,7 +210,7 @@ async function handleApi(req) {
     /* 归档 / 垃圾站里的便签：boards 里没有，单独走一条路 */
     const bh = hit ? null : findBucketNote(id);
 
-    if (!hit && !bh) return { ok: false, error: 'note-not-found' };
+    if (!hit && !bh) return apiErr('note-not-found', { id });
 
     if (!hit) {
       /* 桶里的便签：只支持读元信息 / 恢复 / 彻底删除 */
@@ -198,7 +231,7 @@ async function handleApi(req) {
         const bucket = bh.bucket === 'trash' ? trash : archive;
         const bi = bh.index;
         const target = boardOf(a.boardId) || boardOf(activeId) || boards[0];
-        if (!target) return { ok: false, error: 'no-board' };
+        if (!target) return apiErr('no-board', { board: a.boardId || null });
         mark(bh.bucket === 'trash' ? '恢复便签' : '取消归档');
         bucket.splice(bi, 1);
         // 恢复要保住勾选态和 meta：否则「恢复回来变了样」
@@ -235,26 +268,26 @@ async function handleApi(req) {
           bucket.splice(bh.index, 1);
           mark('彻底删除');
           renderPanel(); save();
-          return { ok: true, data: { id } };
+          return { ok: true, data: { id, mode: 'hard' } };
         }
-        return { ok: false, error: 'not-in-bucket', detail: '桶里的便签只能用 mode=hard 删除' };
+        return apiErr('not-in-bucket', { id, bucket: bh.bucket, mode }, '桶里的便签只能用 mode=hard 删除');
       }
 
-      return { ok: false, error: 'not-found' };
+      return apiErr('not-found');
     }
 
     const n = hit.note;
 
     if (method === 'GET') return { ok: true, data: { board: { id: hit.board.id, name: hit.board.name }, note: noteOut(n) } };
 
-    if (act === 'copy' && method === 'POST') { await copyText(n.text); return { ok: true }; }
+    if (act === 'copy' && method === 'POST') { await copyText(n.text); return { ok: true, data: { copied: true, id } }; }
 
     if (act === 'restore' && method === 'POST') {
       /* 便签已经在 boards 里（没进桶）：不是「从桶里恢复」，没有可恢复的东西 */
       const inTrash = trash.some((x) => x.id === id);
       const bucket = inTrash ? trash : archive;
       const bi = bucket.findIndex((x) => x.id === id);
-      if (bi < 0) return { ok: false, error: 'not-in-bucket' };
+      if (bi < 0) return apiErr('not-in-bucket', { id });
       const a = bucket[bi];
       const target = boardOf(a.boardId) || boardOf(activeId) || boards[0];
       if (target.id === activeId) {
@@ -290,7 +323,7 @@ async function handleApi(req) {
         n.meta = merged;
         save();
       }
-      return { ok: true, data: noteOut(n) };
+      return { ok: true, data: { board: { id: hit.board.id, name: hit.board.name }, note: noteOut(n) } };
     }
 
     if (method === 'DELETE') {
@@ -311,16 +344,16 @@ async function handleApi(req) {
         }
         renderPanel(); save();
       }
-      return { ok: true, data: { id } };
+      return { ok: true, data: { id, mode } };
     }
   }
 
-  return { ok: false, error: 'not-found' };
+  return apiErr('not-found');
 }
 
 api.onApiRequest(async (msg) => {
   let payload;
-  try { payload = await handleApi(msg); } catch (e) { payload = { ok: false, error: String((e && e.message) || e) }; }
+  try { payload = await handleApi(msg); } catch (e) { payload = apiErr('api-error', String((e && e.message) || e)); }
   api.replyApi(msg.id, payload);
 });
 
@@ -344,14 +377,18 @@ const API_ENDPOINTS = [
   { g: '写入', m: 'POST', p: '/api/notes', d: '新建便签 {text,board,checked}' },
   { g: '写入', m: 'PATCH', p: '/api/notes/:id', d: '改文本 / 勾选 / meta' },
   { g: '写入', m: 'POST', p: '/api/notes/:id/copy', d: '复制到剪贴板' },
+  { g: '写入', m: 'POST', p: '/api/notes/:id/restore', d: '从归档 / 垃圾站恢复' },
   { g: '写入', m: 'POST', p: '/api/clipboard', d: '写剪贴板 {text}' },
   { g: '写入', m: 'POST', p: '/api/undo', d: '撤回' },
   { g: '写入', m: 'POST', p: '/api/redo', d: '重做' },
   { g: '写入', m: 'POST', p: '/api/plugins', d: '注册插件 {name,url}' },
   { g: '删除', m: 'DELETE', p: '/api/boards/:id', d: '删便签栏（最后一栏拒绝）' },
   { g: '删除', m: 'DELETE', p: '/api/notes/:id?mode=', d: 'mode: trash|archive|hard' },
-  { g: '删除', m: 'POST', p: '/api/notes/:id/restore', d: '从归档 / 垃圾站恢复' },
   { g: '删除', m: 'DELETE', p: '/api/plugins/:id', d: '删插件' },
+  { g: '系统', m: 'GET|POST', p: '/api/notify', d: '通知列表 / 推送 {ico,tag,message}' },
+  { g: '系统', m: 'POST', p: '/api/notify/read', d: '标记已读 {ids} 或 {all:true}' },
+  { g: '系统', m: 'POST', p: '/api/notify/clear', d: '清空通知' },
+  { g: '系统', m: 'POST', p: '/api/quit', d: '优雅退出应用' },
   { g: 'el', m: 'GET', p: '/api/el', d: '自描述：endpoints / fns / danger / contract' },
   { g: 'el', m: 'GET', p: '/api/el/state', d: '界面语义快照（面板、当前栏、工具、报错数）' },
   { g: 'el', m: 'GET', p: '/api/el/map', d: '可交互元素清单（找选择器优先用）' },
@@ -379,7 +416,7 @@ function buildGuide(info) {
     '> 完整契约见安装根目录 API.md；运行时自描述见 GET /api/el。',
     '',
     '当前地址：' + ((info && info.running && info.url) || '未启动'),
-    '只绑 127.0.0.1，无鉴权。响应统一 {"ok":true,"data":...} / {"ok":false,"error":"..."}，路径均以 /api 开头。',
+    '只绑 127.0.0.1。成功统一 {"ok":true,"data":...}；失败 {"ok":false,"error":"...","detail?":...,"hint?":"..."}，并配 4xx/5xx 状态码。列表 data 统一 {"items":[],"total":N}，路径均以 /api 开头。',
     ''
   ];
   const groups = [];

@@ -800,6 +800,38 @@ function apiJson(res, code, obj) {
   } catch (e) {}
 }
 
+/* 统一错误码 → HTTP 状态码。渲染层只管返回 {ok:false,error}，状态码在这里落。 */
+function apiErrorStatus(code) {
+  switch (String(code || '')) {
+    case 'not-found':
+    case 'note-not-found':
+    case 'board-not-found':
+    case 'fn-missing':
+      return 404;
+    case 'origin-forbidden':
+    case 'token-required':
+    case 'path-forbidden':
+    case 'fn-not-allowed':
+    case 'not-visible':
+      return 403;
+    case 'last-board':
+    case 'not-in-bucket':
+    case 'needs-force':
+      return 409;
+    case 'body-too-large':
+      return 413;
+    case 'timeout':
+      return 504;
+    case 'window-not-ready':
+    case 'send-failed':
+    case 'el-failed':
+    case 'api-error':
+      return 500;
+    default:
+      return 400;
+  }
+}
+
 function callRenderer(method, url, body, timeoutMs) {
   return new Promise((resolve) => {
     if (!win || win.isDestroyed()) { resolve({ ok: false, error: 'window-not-ready' }); return; }
@@ -836,7 +868,9 @@ function apiHandler(req, res) {
   if (!gate.ok) {
     try {
       res.writeHead(403, Object.assign({}, API_CORS, { Connection: 'close' }));
-      res.end(Buffer.from(JSON.stringify({ ok: false, error: gate.error, detail: gate.detail || '' }), 'utf8'));
+      const eo = { ok: false, error: gate.error || 'origin-forbidden' };
+      if (gate.detail) eo.detail = gate.detail;
+      res.end(Buffer.from(JSON.stringify(eo), 'utf8'));
     } catch (e) {}
     return;
   }
@@ -882,7 +916,7 @@ function apiHandler(req, res) {
     // 图标当成「还挂着」的僵尸留在右下角，直到鼠标悬停过去才回收 —— 一顿重启
     // 下来就是「好几个 NanoNote 托盘图标」。所以外部要重启它时请走这个接口。
     if (/^\/api\/quit(\?|$)/.test(rawUrl) && (req.method === 'POST' || req.method === 'GET')) {
-      apiJson(res, 200, { ok: true, bye: true });
+      apiJson(res, 200, { ok: true, data: { bye: true } });
       setTimeout(() => {
         quitting = true;
         try { flush(); } catch (e) {}
@@ -896,15 +930,31 @@ function apiHandler(req, res) {
       const nu = new URL(rawUrl, 'http://127.0.0.1');
       if (req.method === 'POST') {
         const nr = notifyPush(parsed);
-        apiJson(res, nr.ok ? 200 : 400, nr);
+        if (!nr.ok) {
+          const eo = { ok: false, error: nr.error || 'notify-failed' };
+          if (nr.hint) eo.hint = nr.hint;
+          apiJson(res, apiErrorStatus(eo.error), eo);
+        } else {
+          apiJson(res, 200, { ok: true, data: { item: nr.item, unread: nr.unread } });
+        }
         return;
       }
       if (req.method === 'GET') {
         const d = notifyLoad();
         const since = Number(nu.searchParams.get('since')) || 0;
         const limit = Math.max(1, Math.min(NOTIFY_MAX, Number(nu.searchParams.get('limit')) || 50));
-        const items = (since ? d.items.filter((x) => x.at > since) : d.items).slice(0, limit);
-        apiJson(res, 200, { ok: true, unread: notifyUnread(d), total: d.items.length, items });
+        const base = since ? d.items.filter((x) => x.at > since) : d.items;
+        const items = base.slice(0, limit);
+        apiJson(res, 200, {
+          ok: true,
+          data: {
+            unread: notifyUnread(d),
+            total: d.items.length,
+            items,
+            limit,
+            truncated: base.length > items.length
+          }
+        });
         return;
       }
     }
@@ -916,10 +966,10 @@ function apiHandler(req, res) {
         let n = 0;
         d.items.forEach((x) => { if (!x.read && (all || ids.has(x.id))) { x.read = true; n++; } });
         if (n) notifySave(d);
-        apiJson(res, 200, { ok: true, changed: n, unread: notifyUnread(d) });
+        apiJson(res, 200, { ok: true, data: { changed: n, unread: notifyUnread(d) } });
       } else {
         notifySave({ v: 1, items: [] });
-        apiJson(res, 200, { ok: true, unread: 0 });
+        apiJson(res, 200, { ok: true, data: { unread: 0, total: 0 } });
       }
       return;
     }
@@ -931,7 +981,13 @@ function apiHandler(req, res) {
       needMs = Math.max(6000, Math.min(30000, t || 5000) + 2500);
     }
     const out = await callRenderer(req.method, rawUrl, parsed, needMs);
-    apiJson(res, 200, out);
+    if (out && typeof out === 'object' && out.ok === false) {
+      apiJson(res, apiErrorStatus(out.error), out);
+    } else if (out && typeof out === 'object' && out.ok === true) {
+      apiJson(res, 200, out);
+    } else {
+      apiJson(res, 500, { ok: false, error: 'bad-response', detail: out });
+    }
   });
 }
 

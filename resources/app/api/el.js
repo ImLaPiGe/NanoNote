@@ -626,7 +626,7 @@ async function elWait(q) {
     }
     await new Promise((resolve) => setTimeout(resolve, 80));
   }
-  return { ok: false, error: 'timeout', data: { sel, until, timeout } };
+  return { ok: false, error: 'timeout', detail: { sel, until, timeout } };
 }
 
 /* 批量：一次请求做完一串动作，省得 agent 来回跑 */
