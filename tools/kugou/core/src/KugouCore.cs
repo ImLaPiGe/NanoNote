@@ -658,6 +658,48 @@ namespace KugouCore
             if (s.State == "playing") return Pause();
             return Play();
         }
+
+        public static Session PlayPause() { return Dispatch("play-pause", 200); }
+        public static Session Rewind() { return Dispatch("rewind", 200); }
+        public static Session FastForward() { return Dispatch("fast-forward", 200); }
+
+        static readonly Regex ReVolume = new Regex(@"volume is (\d+) in range \[(\d+)\.\.(\d+)\]", RegexOptions.Compiled);
+
+        public static Dictionary<string, object> Volume()
+        {
+            string outp = Adb.Shell("cmd media_session volume --stream 3 --get", 10000);
+            Match m = ReVolume.Match(outp ?? "");
+            if (!m.Success) throw new CoreException("读取音量失败（当前 Android 引擎不支持 media_session volume）");
+            var d = new Dictionary<string, object>();
+            d["ok"] = true;
+            d["service"] = "kugou-core";
+            d["stream"] = 3;
+            d["volume"] = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            d["min"] = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            d["max"] = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
+            return d;
+        }
+
+        public static Dictionary<string, object> VolumeSet(int value)
+        {
+            Dictionary<string, object> cur = Volume();
+            int min = Convert.ToInt32(cur["min"], CultureInfo.InvariantCulture);
+            int max = Convert.ToInt32(cur["max"], CultureInfo.InvariantCulture);
+            if (value < min) value = min;
+            if (value > max) value = max;
+            Adb.Shell("cmd media_session volume --stream 3 --set " + value.ToString(CultureInfo.InvariantCulture), 10000);
+            Thread.Sleep(80);
+            return Volume();
+        }
+
+        public static Dictionary<string, object> VolumeAdj(string dir)
+        {
+            string d = (dir ?? "").Trim().ToLowerInvariant();
+            if (d != "raise" && d != "lower") throw new CoreException("volume adj 只能是 raise 或 lower");
+            Adb.Shell("cmd media_session volume --stream 3 --adj " + d, 10000);
+            Thread.Sleep(80);
+            return Volume();
+        }
     }
 
     // ============================================================ 歌词
@@ -1213,6 +1255,22 @@ namespace KugouCore
                 long.TryParse(GetQuery(query, "ms"), out ms);
                 return Control.Seek(ms).ToDict();
             }
+            if (p == "/play-pause") { return Control.PlayPause().ToDict(); }
+            if (p == "/rewind") { return Control.Rewind().ToDict(); }
+            if (p == "/forward" || p == "/fast-forward") { return Control.FastForward().ToDict(); }
+            if (p == "/volume")
+            {
+                string set = GetQuery(query, "set");
+                string adj = GetQuery(query, "adj");
+                if (!string.IsNullOrEmpty(set))
+                {
+                    int v;
+                    if (!int.TryParse(set, out v)) throw new CoreException("volume set 必须是整数");
+                    return Control.VolumeSet(v);
+                }
+                if (!string.IsNullOrEmpty(adj)) return Control.VolumeAdj(adj);
+                return Control.Volume();
+            }
             if (p == "/lyrics")
             {
                 var d = Api.LyricsOf(GetQuery(query, "title"), GetQuery(query, "artist"), GetQuery(query, "nocache") != "1");
@@ -1350,6 +1408,23 @@ namespace KugouCore
                     case "play": result = Control.Play().ToDict(); break;
                     case "pause": result = Control.Pause().ToDict(); break;
                     case "toggle": result = Control.Toggle().ToDict(); break;
+                    case "play-pause": result = Control.PlayPause().ToDict(); break;
+                    case "rewind": result = Control.Rewind().ToDict(); break;
+                    case "forward":
+                    case "fast-forward": result = Control.FastForward().ToDict(); break;
+                    case "volume":
+                    {
+                        string sv, av;
+                        if (opt.TryGetValue("set", out sv))
+                        {
+                            int v;
+                            int.TryParse(sv, out v);
+                            result = Control.VolumeSet(v);
+                        }
+                        else if (opt.TryGetValue("adj", out av)) result = Control.VolumeAdj(av);
+                        else result = Control.Volume();
+                        break;
+                    }
                     case "next": result = Control.Next().ToDict(); break;
                     case "previous":
                     case "prev": result = Control.Previous().ToDict(); break;
@@ -1415,7 +1490,10 @@ namespace KugouCore
             Console.WriteLine("用法: KugouCore.exe <action> [--options]");
             Console.WriteLine("  status [--full]          当前歌曲与播放状态（--full 额外补全时长，需联网）");
             Console.WriteLine("  play | pause | toggle    播放 / 暂停 / 切换");
+            Console.WriteLine("  play-pause               系统级播放/暂停键");
             Console.WriteLine("  next | previous          下一首 / 上一首");
+            Console.WriteLine("  forward | rewind         快进 / 快退按键");
+            Console.WriteLine("  volume [--set N|--adj raise|lower]   查询 / 设置媒体音量");
             Console.WriteLine("  stop                     停止");
             Console.WriteLine("  seek --ms 60000          跳转到指定毫秒");
             Console.WriteLine("  lyrics [--title T] [--artist A] [--plain] [--nocache]   获取歌词");

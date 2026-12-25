@@ -54,7 +54,9 @@ tools/kugou/
 ## 内核接口（KugouCore.exe）
 
 `GET /health`、`/status`、`/status?full=1`（带 `duration_ms`）、`/play`、`/pause`、
-`/toggle`、`/stop`、`/next`、`/previous`、`/lyrics`（`lines[].time_ms/text`）、`/current-line`、
+`/toggle`、`/play-pause`、`/stop`、`/next`、`/previous`、`/rewind`、`/forward`（或 `/fast-forward`）、
+`/volume`（GET 查询；`?set=N` 设置；`?adj=raise|lower` 增减）、
+`/lyrics`（`lines[].time_ms/text`）、`/current-line`、
 `/cover`（当前歌曲封面图片；可带 `title`/`artist` 参数，结果缓存在 `core/封面缓存/`）。
 
 ## 界面约定（2026-12 改版）

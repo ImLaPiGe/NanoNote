@@ -205,6 +205,14 @@ body.playing .viz i:nth-child(5){ animation-duration:.96s; animation-delay:-.3s;
   70%    { transform:scaleY(.62); }
 }
 
+/* 音量条：与进度条同宽，拖动松手后写回内核 */
+.volbar{ display:flex; align-items:center; gap:8px; margin-top:7px; }
+.volbar .vlab{ color:var(--muted); font-size:11.5px; flex:none; }
+.volbar input[type=range]{
+  flex:1; height:4px; margin:0; accent-color:var(--accent); cursor:pointer;
+}
+.volbar .t{ min-width:30px; text-align:right; }
+
 /* 进度：时间贴两端，条占中间 */
 .pbar{ display:flex; align-items:center; gap:9px; margin:10px 0 0; }
 .pbar .t{

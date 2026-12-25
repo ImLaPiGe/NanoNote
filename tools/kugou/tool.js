@@ -33,6 +33,8 @@ let durMs = 0;
 let lastTitle = '';
 let coverKey = '';              // 当前封面对应的歌名+歌手，避免每次轮询重复拉图
 let coverSeq = 0;               // 切歌时作废旧请求，防止上一首封面晚到覆盖新歌
+let volLoaded = false;          // 音量只在连上后拉一次，后续由滑块自己维护
+let volBusy = false;
 let lineCache = [];            // [{ time_ms, text }]
 let curLineIdx = -2;
 let lyricEmpty = '—';          // 没歌词时歌词区中央显示什么
@@ -229,6 +231,32 @@ function applyStatus(s) {
   }
 }
 
+/* ---------------- 音量（cmd media_session volume，0~max 由模拟器决定） ---------------- */
+
+function applyVolume(d) {
+  if (!d || d.volume == null) return;
+  const inp = $('vol');
+  const max = d.max == null ? 30 : Number(d.max);
+  const min = d.min == null ? 0 : Number(d.min);
+  inp.min = String(min);
+  inp.max = String(max);
+  inp.value = String(d.volume);
+  $('volv').textContent = d.volume + '/' + max;
+}
+
+async function fetchVolume() {
+  if (volBusy) return;
+  volBusy = true;
+  try {
+    applyVolume(await httpGet('/volume', 6000));
+    volLoaded = true;
+  } catch (e) {
+    volLoaded = false;   // 下次轮询再试；部分旧引擎没有 volume 子命令
+  } finally {
+    volBusy = false;
+  }
+}
+
 /* ---------------- 封面（内核 /cover 返回图片，经宿主 base64 传回） ---------------- */
 
 async function loadCover(title, artist) {
@@ -403,11 +431,13 @@ async function poll(fast) {
     if (!livePort) livePort = Number(CFG.port) || 8765;
     rememberPort(livePort);
     applyStatus(s);
+    if (!volLoaded) fetchVolume();
     if (needFull) { needFull = false; fetchFull(); }
     pushTicker();
     autoTried = false;
   } catch (e) {
     // 首轮失败只是「这个端口没人」，界面先显示连接中，别弹红字
+    volLoaded = false;
     setConn(false, 0, fast ? 'connecting' : e.message);
     if (CFG.autoStart && !coreRunning && !autoTried) {
       autoTried = true;
@@ -810,6 +840,25 @@ document.querySelectorAll('button[data-act]').forEach((b) => {
     b.disabled = true;
     act(b.dataset.act).finally(() => { b.disabled = false; });
   });
+});
+
+$('vol').addEventListener('input', () => {
+  const inp = $('vol');
+  $('volv').textContent = inp.value + '/' + inp.max;
+});
+
+$('vol').addEventListener('change', async () => {
+  const inp = $('vol');
+  if (volBusy) return;
+  volBusy = true;
+  try {
+    $('err').textContent = '';
+    applyVolume(await httpGet('/volume?set=' + encodeURIComponent(inp.value), 8000));
+  } catch (e) {
+    $('err').textContent = '音量设置失败：' + e.message;
+  } finally {
+    volBusy = false;
+  }
 });
 
 $('btn-full').addEventListener('click', async () => {
