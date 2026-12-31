@@ -16,7 +16,8 @@ const DEF = {
   pollMs: 1000,
   lightFx: true,
   autoStart: true,
-  ticker: true
+  ticker: true,
+  lan: true
 };
 const CFG = Object.assign({}, DEF);
 
@@ -39,6 +40,7 @@ let lineCache = [];            // [{ time_ms, text }]
 let curLineIdx = -2;
 let lyricEmpty = '—';          // 没歌词时歌词区中央显示什么
 let lastBadge = null;
+let lastTicker = '';
 
 let pollTimer = 0;
 let coreRunning = false;
@@ -46,6 +48,9 @@ let lastSavedPort = 0;     // 已写进 toolCfg 的端口，避免每次连上�
 const CORE_REQ = 'kugou-core';  // 进程活着时再次 exec 会报"已被占用"，正好当运行标志
 let nnActive = true;           // 当前便签栏是否可见（宿主切换时改）
 let pollMsCache = 0;           // 记住轮询间隔，恢复时用
+// 静默后台实例（config.json silent:true）只负责轮询内核、顶栏按钮和底部歌曲信息，
+// 界面永远看不见：不要写 DOM、拉封面/歌词，也不要跑 rAF 进度/歌词绘制循环。
+let headless = false;
 
 /* ---------------- 通信层 ---------------- */
 
@@ -151,6 +156,7 @@ async function httpGet(path, timeout) {
 /* ---------------- 界面刷新 ---------------- */
 
 function setConn(ok, lat, msg) {
+  if (headless) return;
   const b = $('conn');
   b.textContent = ok ? '已连接' : (msg === 'connecting' ? '连接中…' : '未连接');
   b.className = 'badge' + (ok ? ' on' : '');
@@ -171,16 +177,20 @@ function setBadge(on) {
 function pushTicker() {
   if (!CFG.ticker) return;
   const text = (lastTitle || '（无歌曲）') + (playing ? ' · 播放中' : ' · 已暂停');
-  notify('ticker', { text: text.slice(0, 88) });
+  const cut = text.slice(0, 88);
+  if (cut === lastTicker) return;   // 每秒轮询内容没变就别反复通知宿主改 DOM
+  lastTicker = cut;
+  notify('ticker', { text: cut });
 }
 
 // 律动灯光总闸：关掉后 body 加 fx-off，CSS 里所有动画/光层失效（性能兜底）
 function applyFx() {
+  if (headless) return;
   document.body.classList.toggle('fx-off', CFG.lightFx === false);
 }
 
 function appendLog(text) {
-  if (!text) return;
+  if (!text || headless) return;
   const box = $('log');
   box.textContent += text;
   const lines = box.textContent.split('\n');
@@ -190,6 +200,21 @@ function appendLog(text) {
 
 function applyStatus(s) {
   const title = s.title || '（无歌曲）';
+  playing = !!s.playing;
+  baseEst = s.estimated_position_ms > 0 ? s.estimated_position_ms
+          : (s.position_ms > 0 ? s.position_ms : 0);
+  baseAt = performance.now();
+  if (s.duration_ms) durMs = s.duration_ms;
+  setBadge(playing);
+
+  let songChanged = false;
+  if (title !== lastTitle) {
+    lastTitle = title;
+    durMs = s.duration_ms || 0;
+    songChanged = true;
+  }
+  if (headless) return;
+
   $('title').textContent = title;
   $('artist').textContent = [s.artist, s.album].filter(Boolean).join(' · ') || '—';
 
@@ -200,18 +225,13 @@ function applyStatus(s) {
     loadCover(s.title || '', s.artist || '');
   }
 
-  playing = !!s.playing;
   // 韵动灯光的总开关：播放时呼吸/跳动/流光，暂停时全部静下来
   document.body.classList.toggle('playing', playing);
-  baseEst = s.estimated_position_ms > 0 ? s.estimated_position_ms
-          : (s.position_ms > 0 ? s.position_ms : 0);
-  baseAt = performance.now();
 
   const badge = $('state');
   badge.textContent = s.state || 'unknown';
   badge.className = 'badge' + (playing ? ' on' : (s.state === 'buffering' ? ' wait' : ''));
 
-  if (s.duration_ms) durMs = s.duration_ms;
   $('k-code').textContent = s.state_code == null ? '--' : s.state_code;
   $('k-pos').textContent = fmt(s.position_ms);
   $('k-est').textContent = fmt(s.estimated_position_ms);
@@ -220,12 +240,8 @@ function applyStatus(s) {
   $('k-dur').textContent = durMs ? fmt(durMs) : '未知（点「查时长」）';
   $('dur').textContent = durMs ? fmt(durMs) : '--:--';
 
-  setBadge(playing);
-
-  if (title !== lastTitle) {
+  if (songChanged) {
     // 切歌：时长要重取（普通 /status 不带），歌词也要重拉
-    lastTitle = title;
-    durMs = s.duration_ms || 0;
     needFull = true;
     loadLyrics();
   }
@@ -355,6 +371,7 @@ function paint() {
  * document.hidden 依然是 false，rAF 会每帧空转、跟当前页抢渲染。
  * 所以由宿主在切换时显式通知暂停 / 恢复。 */
 function setPaintActive(on) {
+  if (headless) return;
   if (on) { if (!paintRaf) paintRaf = requestAnimationFrame(paint); }
   else if (paintRaf) { cancelAnimationFrame(paintRaf); paintRaf = 0; }
 }
@@ -425,14 +442,16 @@ async function poll(fast) {
     // 端口猜错时别让用户对着「连接中」等两秒。
     const s = await httpGet('/status', fast ? 600 : 2000);
     const lat = Math.round(performance.now() - t0);
-    $('err').textContent = '';
+    if (!headless) $('err').textContent = '';
     setConn(true, lat);
     // livePort 为空说明这次用的是 CFG.port —— 记下来，下次直接连
     if (!livePort) livePort = Number(CFG.port) || 8765;
     rememberPort(livePort);
     applyStatus(s);
-    if (!volLoaded) fetchVolume();
-    if (needFull) { needFull = false; fetchFull(); }
+    if (!headless) {
+      if (!volLoaded) fetchVolume();
+      if (needFull) { needFull = false; fetchFull(); }
+    }
     pushTicker();
     autoTried = false;
   } catch (e) {
@@ -469,6 +488,8 @@ function startPolling() {
 /* 宿主切换标签时调用：active=false 停掉轮询与绘制，true 恢复 */
 function nnPageActive() { return nnActive; }
 window.nnSetActive = function (on) {
+  // 静默后台实例常驻轮询（顶栏/底部信息要用），但不参与界面绘制
+  if (headless) return;
   nnActive = !!on;
   setPaintActive(nnActive);
   if (nnActive) {
@@ -638,10 +659,12 @@ async function startCore() {
   // 端口可能被「幽灵监听」（占用 PID 实际已不存在，连它 net-fail、bind 又失败）骗成空闲：
   // 起完等半秒探一下，真监听到了才算数，否则换下一个端口重来
   for (let attempt = 0; attempt < 4; attempt++) {
+    const args = ['server', '--port', String(port)];
+    if (CFG.lan !== false) args.push('--lan');
     const r = await call('exec', {
       reqId: CORE_REQ,
       cmd: exe,
-      args: ['server', '--port', String(port)],
+      args: args,
       cwd: dirOf(exe),
       shell: false,
       encoding: 'utf8',
@@ -757,7 +780,9 @@ const CAPS = {
     { key: 'lightFx', label: '律动灯光动画', type: 'check', def: true,
       hint: '关掉可减轻卡顿，只保留静态配色' },
     { key: 'autoStart', label: '连不上自动启动内核', type: 'check', def: true },
-    { key: 'ticker', label: '底部信息条显示歌曲', type: 'check', def: true }
+    { key: 'ticker', label: '底部信息条显示歌曲', type: 'check', def: true },
+    { key: 'lan', label: '手机遥控（局域网）', type: 'check', def: true,
+      hint: '允许同一 Wi-Fi 下的手机/电脑通过 /remote 看歌词并切歌；关闭后只监听本机' }
   ]
 };
 
@@ -765,6 +790,7 @@ const CAPS = {
 
 async function onHello(m) {
   INST = m.inst || '';
+  headless = !!m.silent;
   Object.assign(CFG, DEF, m.toolCfg || {});
   applyFx();
   notify('register', { caps: CAPS });
@@ -787,6 +813,8 @@ async function onHello(m) {
 
   startPolling();
   poll(true);   // 首轮用短超时，猜错端口也不会卡两秒
+  // 界面绘制循环等 hello 确定是否静默实例、是否当前可见后再启动
+  if (!headless) setPaintActive(nnActive);
 
   discoverPort().then((found) => {
     if (!found) return;
@@ -824,12 +852,15 @@ window.addEventListener('message', (e) => {
       if (Object.prototype.hasOwnProperty.call(ACT_LABEL, m.id)) act(m.id);
       break;
 
-    case 'toolcfg':
+    case 'toolcfg': {
+      const prevLan = CFG.lan !== false;
       Object.assign(CFG, m.cfg || {});
+      if ((CFG.lan !== false) !== prevLan && coreRunning) toast('手机遥控监听已改，停止再启动内核后生效');
       applyFx();
       startPolling();
       poll();
       break;
+    }
   }
 });
 
@@ -869,6 +900,26 @@ $('btn-full').addEventListener('click', async () => {
   b.disabled = false;
 });
 
+$('btn-remote').addEventListener('click', async () => {
+  try {
+    const info = await httpGet('/remote-info', 4000);
+    if (!info || info.lan !== true) {
+      toast('内核未开启局域网访问，请先点“停止内核”再“启动内核”');
+      return;
+    }
+    const urls = Array.isArray(info.urls) ? info.urls : [];
+    if (!urls.length) {
+      toast('没找到局域网地址，请确认电脑已连接 Wi-Fi 或有线网络');
+      return;
+    }
+    const url = urls[0];
+    await call('clipboard', { text: url });
+    toast('手机遥控地址已复制：' + url);
+  } catch (e) {
+    toast('获取遥控地址失败：' + (e.message || ''));
+  }
+});
+
 $('btn-start').addEventListener('click', startCore);
 $('btn-stop').addEventListener('click', stopCore);
 $('btn-reload').addEventListener('click', () => { autoTried = false; poll(); });
@@ -888,7 +939,8 @@ window.addEventListener('beforeunload', () => {
   } catch (e) { /* 卸载阶段发不出去就算了 */ }
 });
 
-paintRaf = requestAnimationFrame(paint);
+// 绘制循环不在这里启动：等宿主 hello 确定是否静默实例、以及当前是否可见后再启动，
+// 静默后台实例不跑 rAF。
 
 /* ---------- 交互策略：滚轮怎么切便签栏 ----------
  * 工具页是独立 iframe，宿主收不到这里的 wheel 事件，需要工具页主动上报。

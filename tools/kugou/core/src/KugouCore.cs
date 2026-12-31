@@ -1174,21 +1174,72 @@ namespace KugouCore
     internal sealed class HttpServer
     {
         readonly int _port;
+        readonly bool _lan;
+        static string _remoteHtml;
 
-        public HttpServer(int port) { _port = port; }
+        public HttpServer(int port, bool lan) { _port = port; _lan = lan; }
 
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern bool SetHandleInformation(IntPtr hObject, int dwMask, int dwFlags);
 
+        static string RemoteHtml()
+        {
+            if (_remoteHtml != null) return _remoteHtml;
+            var asm = typeof(HttpServer).Assembly;
+            using (Stream s = asm.GetManifestResourceStream("KugouCore.remote.html"))
+            {
+                if (s == null) throw new CoreException("内核缺少内置遥控页面资源");
+                using (var r = new StreamReader(s, Encoding.UTF8)) _remoteHtml = r.ReadToEnd();
+            }
+            return _remoteHtml;
+        }
+
+        static List<string> RemoteUrls(int port)
+        {
+            var ips = new List<string>();
+            try
+            {
+                foreach (IPAddress ip in Dns.GetHostAddresses(Dns.GetHostName()))
+                {
+                    if (ip.AddressFamily != AddressFamily.InterNetwork) continue;
+                    if (IPAddress.IsLoopback(ip)) continue;
+                    string a = ip.ToString();
+                    if (a.StartsWith("169.254.", StringComparison.Ordinal) || a == "0.0.0.0") continue;
+                    if (!ips.Contains(a)) ips.Add(a);
+                }
+            }
+            catch { }
+            ips.Sort(delegate(string a, string b)
+            {
+                int ra = LanRank(a), rb = LanRank(b);
+                return ra != rb ? ra.CompareTo(rb) : string.CompareOrdinal(a, b);
+            });
+            var urls = new List<string>();
+            foreach (string a in ips) urls.Add("http://" + a + ":" + port.ToString(CultureInfo.InvariantCulture) + "/remote");
+            return urls;
+        }
+
+        static int LanRank(string ip)
+        {
+            if (ip.StartsWith("192.168.", StringComparison.Ordinal)) return 0;
+            if (ip.StartsWith("10.", StringComparison.Ordinal)) return 1;
+            if (ip.StartsWith("172.", StringComparison.Ordinal)) return 2;
+            return 3;
+        }
+
         public void Start()
         {
-            var listener = new TcpListener(IPAddress.Loopback, _port);
+            var listener = new TcpListener(_lan ? IPAddress.Any : IPAddress.Loopback, _port);
             listener.Start();
             /* 监听套接字不能被子进程继承：本内核会起 adb.exe，adb 的 fork-server 常驻后台，
              * 一旦它继承了监听句柄，内核退出后端口还会被「幽灵监听」占着（能 netstat 看到、
              * 连不上、新内核也绑不上），只能靠重启 adb 才能清掉。这里创建后立刻关掉继承标志。 */
             try { SetHandleInformation(listener.Server.Handle, 1 /* HANDLE_FLAG_INHERIT */, 0); } catch { }
             Console.WriteLine("酷狗控制内核已启动: http://127.0.0.1:" + _port + "  (Ctrl+C 退出)");
+            if (_lan)
+            {
+                foreach (string u in RemoteUrls(_port)) Console.WriteLine("手机遥控: " + u);
+            }
             while (true)
             {
                 TcpClient client;
@@ -1198,7 +1249,7 @@ namespace KugouCore
             }
         }
 
-        static void Handle(object state)
+        void Handle(object state)
         {
             var client = (TcpClient)state;
             try
@@ -1263,9 +1314,29 @@ namespace KugouCore
             catch { }
         }
 
-        static object Route(string path, string query, ref string ctype)
+        object Route(string path, string query, ref string ctype)
         {
             string p = path.ToLowerInvariant();
+            if (p == "/remote")
+            {
+                ctype = "text/html; charset=utf-8";
+                return Encoding.UTF8.GetBytes(RemoteHtml());
+            }
+            if (p == "/remote-info")
+            {
+                var d = new Dictionary<string, object>();
+                d["ok"] = true;
+                d["service"] = "kugou-core";
+                d["lan"] = _lan;
+                d["port"] = _port;
+                var urls = new List<object>();
+                if (_lan)
+                {
+                    foreach (string u in RemoteUrls(_port)) urls.Add(u);
+                }
+                d["urls"] = urls;
+                return d;
+            }
             if (p == "/" || p == "/health")
             {
                 var d = new Dictionary<string, object>();
@@ -1416,7 +1487,7 @@ namespace KugouCore
                     int port = Cfg.DefaultPort;
                     string ps;
                     if (opt.TryGetValue("port", out ps)) int.TryParse(ps, out port);
-                    new HttpServer(port).Start();
+                    new HttpServer(port, opt.ContainsKey("lan")).Start();
                     return 0;
                 }
                 if (action == "help" || action == "-h" || action == "--help")
@@ -1536,7 +1607,7 @@ namespace KugouCore
             Console.WriteLine("  lyrics [--title T] [--artist A] [--plain] [--nocache]   获取歌词");
             Console.WriteLine("  current-line [--offset ms]   当前演唱到的歌词行");
             Console.WriteLine("  health                   通道健康检查");
-            Console.WriteLine("  server [--port 8765]     启动本地 HTTP 服务（仅 127.0.0.1）");
+            Console.WriteLine("  server [--port 8765] [--lan]   启动 HTTP 服务（--lan 额外允许局域网访问 /remote 手机遥控）");
         }
     }
 }
